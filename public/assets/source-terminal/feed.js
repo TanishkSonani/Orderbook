@@ -7,7 +7,7 @@ import {rankStocks,aggregateBars,vwapSeries} from '../engine.js';
 import {createStockChart,preloadStockCharts} from '../chart-loader.js';
 import {layoutChartLabels} from '../chart-labels.js';
 const displayText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-window.OB_PEEK=false;
+window.OB_PEEK=false;window.OB_TERMINAL_ACTIVE=parent===window;
 window.OBF_LOGOS={v:'',m:{}};
 let resolveReady,revision='';
 const feed=window.OBF_FEED={data:null,etag:'',onUpdate:null,ready:new Promise(r=>resolveReady=r),chart:async symbol=>feed.data?.stocks.find(s=>s.s===symbol)?.x?.k};
@@ -41,7 +41,7 @@ function accept(stocks,status,key){
  if(!stocks?.length||key===revision)return;const first=!feed.data;revision=key;feed.data=convert(stocks,status);feed.etag=key;feed.at=Date.now();document.querySelector('#sourceNotice').textContent=(key.startsWith('sample-')?'Synthetic sample':key.startsWith('import-')?'Imported candles':'Yahoo Finance')+(status?.coverage?' · F&O '+status.coverage.available+'/'+status.coverage.eligible+(status.coverage.complete?' complete':' PARTIAL'):'')+' · '+feed.data.meta.generated_at_ist.slice(0,10)+' '+feed.data.meta.clock+' IST · Flow: % from open (clipped at zero by setup side) · cards: % vs previous close · estimated profiles';
  if(first)resolveReady();else if(feed.onUpdate)feed.onUpdate(feed.data);
 }
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='orderbook-preload-charts')preloadStockCharts().catch(()=>{});if(e.data?.type==='orderbook-status'&&feed.data){feed.data.meta.status=e.data.status.marketHours?'live':'closed';feed.data.meta.session=e.data.status.session;}if(e.data?.type==='orderbook-market')accept(e.data.stocks,e.data.status,e.data.key);});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='orderbook-visibility'){window.OB_TERMINAL_ACTIVE=!!e.data.visible;document.dispatchEvent(new Event('visibilitychange'));}if(e.data?.type==='orderbook-preload-charts')preloadStockCharts().catch(()=>{});if(e.data?.type==='orderbook-status'&&feed.data){feed.data.meta.status=e.data.status.marketHours?'live':'closed';feed.data.meta.session=e.data.status.session;}if(e.data?.type==='orderbook-market')accept(e.data.stocks,e.data.status,e.data.key);});
 feed.load=async()=>{try{const response=await fetch('/api/yahoo/market');if(!response.ok)return;const data=await response.json();accept(rankStocks(data.stocks),data.status,'yahoo-'+data.revision);}catch{}};
 await import('./renderer.js');
 parent.postMessage({type:'orderbook-terminal-ready'},location.origin);

@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.7.0-5B6EF5)
+![Version](https://img.shields.io/badge/version-1.7.1-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -104,7 +104,7 @@ The [screenshot gallery](docs/screenshots/README.md) also includes expanded navi
 
 ## Faster loading in 1.7
 
-Market analysis runs off the main thread, Home shows breadth before picks finish ranking, and the terminal paints the flow before its setup cards. Native popup charts warm after visible content; offscreen liquidity charts wait until needed. Compressed responses and smaller fonts reduce transfer size. See [performance measurements and loading behavior](docs/performance.md).
+A graph-shaped loading skeleton fills progressively with live-rendered content. Theme changes keep the moving effect canvas and particle state running. Market analysis runs off the main thread, Home shows breadth before picks finish ranking, and the terminal paints the flow before its setup cards. Native popup charts warm after visible content; offscreen liquidity charts wait until needed. Compressed responses and smaller fonts reduce transfer size. See [performance measurements and loading behavior](docs/performance.md).
 
 ## New in 1.6
 

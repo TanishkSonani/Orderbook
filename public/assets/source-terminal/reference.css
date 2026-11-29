@@ -1490,4 +1490,6 @@ body.stacked #obFind{display:none}
 
 #stage.progressive-build #plumeWrap{animation:flow-arrive .6s ease-out both}#stage.progressive-build #tiles,#stage.progressive-build #tickets{animation:cards-arrive .18s ease-out both}@keyframes flow-arrive{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@keyframes cards-arrive{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){#stage.progressive-build #plumeWrap,#stage.progressive-build #tiles,#stage.progressive-build #tickets{animation:none}}
 
-#stage.progressive-build #tickets:empty::before{content:"Preparing setups…";position:absolute;left:1368px;top:104px;width:528px;height:110px;border:1px solid var(--hair);border-radius:10px;background:var(--panel);color:var(--ink-2);display:grid;place-items:center;font:600 14px var(--f-ui)}
+#stage.progressive-build #tickets:empty::before{content:"";position:absolute;left:1368px;top:104px;width:528px;bottom:24px;border:1px solid var(--hair);border-radius:10px;background:repeating-linear-gradient(0deg,var(--panel) 0 60px,var(--hair) 61px,var(--panel) 63px);opacity:.5}
+
+:root #atmo,:root #lyBase,:root #lyLight,:root #lyHalves,:root #lyVig{transition:background-color .18s ease}@media(prefers-reduced-motion:reduce){:root #atmo,:root #lyBase,:root #lyLight,:root #lyHalves,:root #lyVig{transition:none}}

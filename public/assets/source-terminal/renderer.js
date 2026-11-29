@@ -2145,7 +2145,7 @@ function shimmerUpdate(now) {
 /* ---- main loop ---- */
 let SHIM_LAST = 0, COMET_T0 = 0, SWEEP_T0 = 0;
 function fxLoop(now) {
-  if(document.hidden){FX.running=false;return;}
+  if(document.hidden||window.OB_TERMINAL_ACTIVE===false){FX.running=false;return;}
   if (!FX.running || now === FX.last) return;   // every loop in one frame gets the same time: the extra one ends here
   requestAnimationFrame(fxLoop);
   const dt = Math.min(64, now - (FX.last || now)); FX.last = now;
@@ -2740,7 +2740,7 @@ function phInit() {
   window.addEventListener('scroll', phOnScrollEv, { passive: true });
   window.addEventListener('resize', phOnResize);
   window.addEventListener('keydown', phOnKey);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) phLoopKick(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden&&window.OB_TERMINAL_ACTIVE!==false) phLoopKick(); });
 }
 
 /* ---------------- entry point: build (hidden, chunked, generation-guarded) then swap ---------------- */
@@ -3324,7 +3324,7 @@ function phObserve() {
 function phFrame(fn) { PH.frames.add(fn); phLoopKick(); return fn; }
 function phLoopKick() { if (PH.looping || !PH.frames.size || document.hidden) return; PH.looping = true; requestAnimationFrame(phLoop); }
 function phLoop(now) {
-  if (!S.stacked || document.hidden || !PH.frames.size) { PH.looping = false; return; }
+  if (!S.stacked || document.hidden || window.OB_TERMINAL_ACTIVE===false || !PH.frames.size) { PH.looping = false; return; }
   PH.frames.forEach(fn => { let keep = true; try { keep = fn(now) !== false; } catch (e) { console.warn(e); keep = false; } if (!keep) PH.frames.delete(fn); });
   requestAnimationFrame(phLoop);
 }
@@ -4942,7 +4942,7 @@ const yieldPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(r
 function stagePhases(){
  const st=$('#stage'),keep=obFindKeep();FX.hover=null;FX.pinned=null;PH.gen++;
  st.classList.remove('brush');$('#inspector')?.classList.remove('on');
- G=layout(S.Hd,M);css(st,{width:1920,height:S.Hd,left:S.left,top:S.top});st.style.transform='scale('+S.s+')';
+ G=layout(S.Hd,M);G.paletteName=document.documentElement.dataset.theme;css(st,{width:1920,height:S.Hd,left:S.left,top:S.top});st.style.transform='scale('+S.s+')';
  st.classList.toggle('t3off',!S.tier3);st.style.setProperty('--tx',S.tx);st.style.setProperty('--txc',S.crest2?Math.min(S.tx,1.3):Math.min(S.tx,1.08));st.classList.toggle('crest2',!!S.crest2);document.documentElement.style.setProperty('--tx',S.tx);
  return [
   ()=>buildCrest(M,G,$('#crest')),
@@ -4961,14 +4961,16 @@ async function renderStageProgressive(){
 // Palette changes preserve geometry and fitted text. Rebuilding every card ran
 // hundreds of layout measurements even though no dimensions had changed.
 function repaintStageTheme(){
-  buildCrest(M,G,$('#crest'));
-  const pw=$('#plumeWrap');pw.innerHTML='';pw._lens=null;
-  drawAxis(M,G,pw);drawPlume(M,G,pw);drawWalls(M,G,pw);
-  const lw=$('#ladderWrap');lw.innerHTML='';lw._lens=null;
-  drawLadder(M,G,lw);drawLens(M,G,lw,null);drawSpine(M,G,lw);
+  const theme=document.documentElement.dataset.theme,pw=$('#plumeWrap'),lw=$('#ladderWrap');
+  const layers=G.paletteLayers??=new Map();
+  if(G.paletteName)layers.set(G.paletteName,{plume:[...pw.childNodes],ladder:[...lw.childNodes],lens:lw._lens});
+  const cached=layers.get(theme);buildCrest(M,G,$('#crest'));
+  if(cached){pw.replaceChildren(...cached.plume);lw.replaceChildren(...cached.ladder);lw._lens=cached.lens;drawLens(M,G,lw,null);}
+  else{pw.replaceChildren();pw._lens=null;drawAxis(M,G,pw);drawPlume(M,G,pw);drawWalls(M,G,pw);lw.replaceChildren();lw._lens=null;drawLadder(M,G,lw);drawLens(M,G,lw,null);drawSpine(M,G,lw);}
+  G.paletteName=theme;
   for(const tile of G.tiles)if(tile.ctx)drawTileCanvas(tile,1e9);
   for(const canvas of $('#tickets').querySelectorAll('canvas'))canvas._themeDraw?.();
-  buildFx();obPulseDraw(1);
+  FX.sprites={1:glowSprite(SC[1],5),'-1':glowSprite(SC[-1],5),w:glowSprite('232,241,255',6),a:glowSprite('255,176,32',5)};obPulseDraw(1);
   const brush=FX.pinned||FX.hover;if(brush)applyBrush(brush);
 }
 function boot() {

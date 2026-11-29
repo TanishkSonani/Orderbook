@@ -1,6 +1,6 @@
 {
   "name": "orderbook",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "type": "module",
   "description": "Yahoo Finance market terminal with TradingView charts and source-style order-block overlays.",
