@@ -36,3 +36,12 @@ body[data-view=journal] .market-overview{display:none}.stock-dialog.detail-expan
 
 /* One snapshot covers the page and its same-origin terminal until all canvases repaint. */
 ::view-transition-group(root){animation-duration:180ms}::view-transition-old(root),::view-transition-new(root){animation-duration:180ms;mix-blend-mode:normal}@media(prefers-reduced-motion:reduce){::view-transition-group(root){animation-duration:0s}}
+
+/* Reserve space and communicate actual pending work without blocking navigation. */
+.loading-workspace{padding:28px;min-height:240px}.loading-workspace p{color:var(--muted)}.loading-placeholder{height:140px;margin-top:20px;border-radius:10px;background:linear-gradient(100deg,var(--panel) 30%,var(--panel-2) 50%,var(--panel) 70%);background-size:220% 100%;animation:loading-sheen 1.3s linear infinite}
+.chart-loading{position:relative;background:var(--panel-2)}.chart-loading::after{content:'Loading chart…';position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font:11px var(--mono);pointer-events:none}
+body[data-analyzing=true] #data-status::after{content:'Updating analysis…';margin-left:auto;white-space:nowrap;color:var(--muted)}
+.liquidity-card{content-visibility:auto;contain-intrinsic-size:auto 280px}
+@keyframes loading-sheen{to{background-position:-220% 0}}@media(prefers-reduced-motion:reduce){.loading-placeholder{animation:none}}
+
+#terminal-view{position:relative}.terminal-placeholder{display:none;position:absolute;left:16px;right:16px;top:62px;min-height:200px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:30px;align-content:center;gap:10px}.terminal-placeholder span{color:var(--muted);font-size:12px}#terminal-view:has(#source-terminal[aria-busy=true]) .terminal-placeholder{display:grid}#source-terminal[aria-busy=true]{opacity:0}

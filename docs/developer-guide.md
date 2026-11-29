@@ -17,7 +17,7 @@ flowchart LR
     App <--> Storage[Browser local storage]
 ```
 
-The Node server fetches/caches market data. Ranking, order blocks, sectors, journal statistics and risk sizing are currently calculated in the browser. The terminal iframe receives already analyzed stocks from the parent and adapts them to its canvas/DOM renderer.
+The Node server fetches/caches market data. Ranking and order blocks run in a browser worker; sectors, journal statistics and risk sizing are calculated in the browser workspace. The terminal iframe receives already analyzed stocks from the parent and adapts them to its canvas/DOM renderer.
 
 ## Code map
 
@@ -33,6 +33,9 @@ The Node server fetches/caches market data. Ranking, order blocks, sectors, jour
 | `server/market-service.mjs` | Paced refreshes, cache persistence, session isolation and coverage. |
 | `server/market-content.mjs` | Stable market-content identity; polling timestamps alone do not invalidate charts. |
 | `public/assets/app.js` | Main application state, navigation, provider polling, dialogs and chart controls. |
+| `public/assets/market-analyzer.js` / `analysis-worker.js` | Worker calculation, latest-request handling and cooperative fallback. |
+| `public/assets/chart-loader.js` | Deferred native chart module and disposable loading controller. |
+| `server/http-response.mjs` | Negotiated compressed JSON responses. |
 | `public/assets/engine.js` | Candle aggregation, independent market analytics and import validation. |
 | `public/assets/source-terminal/` | Terminal presentation, feed adapter and theme handling. |
 | `public/assets/tv-chart.js` | Native chart controller and order-block/level primitives. |
@@ -90,6 +93,8 @@ npm run check
 Windows PowerShell can use `npm.cmd`. Tests use Node's built-in runner and fixtures; a live provider/account is not needed. CI runs syntax checks and tests on Node.js 22/24 across Ubuntu/Windows.
 
 There is no bundler, generated build directory, npm dependency installation or committed `node_modules/` directory.
+
+See [performance.md](performance.md) for staged loading, fallback behavior and measured tradeoffs.
 
 ## Working on analytics
 

@@ -379,324 +379,24 @@ function applyYahooModel(M) {
     }
     s.pct=window.OrderbookUI.flowPath(bars,NT);s.flowChange=s.pct[NT];s.pctRaw=Float64Array.from(s.pct);s.pctPlume=Float64Array.from(s.pct);s.base=a.previousClose;s.pts=a.changeValue;
     s.dayH=a.high;s.dayL=a.low;s.vwapEnd=a.vwap;s.volTot=a.volume;s.conv=a.score;s.rank=a.rank;s.ATR=a.atr;s.L=a.zone?obLevels(s.x):null;
+    const span=Math.max(60000,last.time-origin+60000);s.ub=s.ubPlume=a.zone?clamp((a.zone.time-origin)/span,0,1):0;s.ubPlumeEnd=a.zone?clamp(((a.zone.confirmedTime??a.zone.time)-origin)/span,0,1):0;s.secChg=M.secMap[s.sec]?.chg||0;s.vwapHold=a.direction==='bullish'?a.price>=a.vwap:a.price<=a.vwap;
     s.oi=0;s.delta=0;s.signal=window.OrderbookUI.setupSignal(a);s.bu=s.signal.label;s.pips=[!!a.zone,!a.choppy,a.direction==='bullish'?a.price>a.vwap:a.price<a.vwap,a.relativeVolume>1,a.efficiency>.45];
-    const vap=n=>{const bins=new Float64Array(n),range=a.high-a.low||1;for(const b of bars){const lo=Math.max(0,Math.floor((b.low-a.low)/range*n)),hi=Math.min(n-1,Math.floor((b.high-a.low)/range*n));for(let j=lo;j<=hi;j++)bins[j]+=b.volume/(hi-lo+1);}const max=Math.max(...bins)||1,poc=bins.indexOf(Math.max(...bins));return {bins:Float64Array.from(bins,v=>v/max),poc,lo:a.low,hi:a.high};};s.vap18=vap(18);s.vap24=vap(24);
+    const vap=n=>{const bins=new Float64Array(n),range=a.high-a.low||1;for(const b of bars){const lo=Math.max(0,Math.floor((b.low-a.low)/range*n)),hi=Math.min(n-1,Math.floor((b.high-a.low)/range*n));for(let j=lo;j<=hi;j++)bins[j]+=b.volume/(hi-lo+1);}const max=Math.max(...bins)||1,poc=bins.indexOf(Math.max(...bins));return {bins:Float64Array.from(bins,v=>v/max),poc,lo:a.low,hi:a.high};};for(const [key,count]of [['vap18',18],['vap24',24]])Object.defineProperty(s,key,{configurable:true,get(){const value=vap(count);Object.defineProperty(s,key,{value,configurable:true});return value;}});
   });
   return M;
 }
 
-function buildModel(D) {
-  const M = { D };
-  const stocks = D.stocks.map(s => Object.assign({}, s));
-  const bySym = {}; stocks.forEach(s => bySym[s.s] = s);
-  const secMap = {}; D.sectors.forEach(x => secMap[x.sec] = x);
-  M.bySym = bySym; M.secMap = secMap; M.stocks = stocks;
-
-  /* ---- lanes / ranks ---- */
-  const lanes = window.OrderbookUI.orderFlowLanes(stocks);
-  lanes.forEach((s, k) => { s.lane = k; s.side = s.g === 'bull' ? 1 : -1; });
-  M.lanes = lanes;
-  const bulls = lanes.filter(s => s.side > 0);
-  const bears = lanes.filter(s => s.side < 0).reverse(); // strongest (lowest p) first
-  bulls.forEach((s, i) => s.rank = i + 1);
-  let br = 0; bears.forEach(s => { s.event = Math.abs(s.c) > 10; if (s.event) s.rank = 0; else s.rank = ++br; });
-  bulls.forEach(s => s.event = false);
-  M.eventSym = (bears.find(s => s.event) || {}).s || '';
-  M.nBull = bulls.length; M.nBear = bears.filter(s => !s.event).length; // 59 / 149 (+1 event)
-  M.bulls = bulls; M.bears = bears;
-  M.nBullAll = bulls.length; M.nBearAll = bears.length; // 59 / 150
-  stocks.forEach(s => { s.sel = !!s.top; s.conv = s.rank ? Math.round(97 - 1.4 * (s.rank - 1)) : 0; });
-
-  /* ---- base price ---- */
-  stocks.forEach(s => {
-    // one reference price per stock, derived from the two mandated numbers (c, l): the previous close.
-    // The feed's cp is measured from the 09:16 open while c is measured from the previous close, so
-    // showing cp next to c would not reconcile (ICICIPRULI +11.80 on 452.70 is +2.61%, not +3.53%).
-    // pts = l − base therefore always agrees with the printed %; the path, the first candle and the
-    // plume all start from this same base, so every chart's net move equals the printed %.
-    const ok = Math.sign(s.l - s.o) === Math.sign(s.c) && s.l !== s.o;
-    s.derived = !ok; s.base = s.c ? s.l / (1 + s.c / 100) : s.l; s.pts = (ok && typeof s.cp === 'number') ? s.cp : s.l - s.base; // show the feed's real pts where it is consistent
-  });
-
-  /* ---- market factor: none (no index is tracked), so every stock path's shared leg is flat ---- */
-  const m = new Float64Array(NT + 1);
-
-  /* ---- sector factors ---- */
-  const secF = {};
-  D.sectors.forEach(x => { secF[x.sec] = bridge(rng(x.sec, 'sec'), NT, 0.25 * Math.abs(x.chg) + 0.1, 6); });
-
-  /* ---- stock % paths ---- */
-  const e = new Float64Array(NT + 1); for (let t = 0; t <= NT; t++) e[t] = 0.35 + 0.65 * smoothstep(0.15, 0.40, t / NT);
-  const Mdev = new Float64Array(NT + 1); for (let t = 0; t <= NT; t++) Mdev[t] = m[t] - m[NT] * t / NT;
-  // per-stock reaction lag to the market leg (−8…+22 min), bridge-corrected so it stays 0 at both ends:
-  // the tape's 11:15 air-pocket reaches each name at its own moment instead of as one curtain
-  const lagged = lag => {
-    const o = new Float64Array(NT + 1), at = x => { x = clamp(x, 0, NT); const i = Math.floor(x), f = x - i; return i >= NT ? Mdev[NT] : Mdev[i] + (Mdev[i + 1] - Mdev[i]) * f; };
-    for (let t = 0; t <= NT; t++) o[t] = at(t - lag);
-    const a = o[0], b = o[NT]; for (let t = 0; t <= NT; t++) o[t] -= a * (1 - t / NT) + b * t / NT;
-    return o;
-  };
-  stocks.forEach(s => {
-    const r = rng(s.s, 'path');
-    s.beta = 0.6 + 0.7 * r(); s.sig = 0.35 + 0.25 * Math.abs(s.c); s.rr = r();
-    s.B = bridge(rng(s.s, 'bb'), NT, 1, 6);
-    const rt = rng(s.s, 'stagger');
-    s.Mlag = lagged(-8 + 30 * rt());
-    if (s.sel && !s.event) {
-      // breakout time: seeded, only mildly biased to strength (stronger a little earlier); spread ~10:30 → 13:00
-      const frac = (s.rank - 1) / 19;
-      s.ub = clamp(0.20 + 0.40 * (0.3 * frac + 0.7 * rng(s.s, 'ub')()), 0.2, 0.6);
-    } else {
-      // herd: each name drifts, then breaks down (or out) on its own clock, 10:15 → 13:30
-      const tbLo = 0.16 + 0.11 * smoothstep(0.6, 1.5, Math.abs(s.c)); // big movers wait for the neck to close
-      s.tb = tbLo + (0.68 - tbLo) * Math.pow(rt(), 0.9);
-      s.tw = 0.07 + 0.09 * rt();           // 26–60 min wide — a slope, not a cliff
-      s.tA = 0.30 + 0.25 * rt();           // share of the move that is steady drift
-      s.rr2 = rt();
-    }
-  });
-  const sig = x => 1 / (1 + Math.exp(-x));
-  const F = (s, u) => {
-    if (s.sel && !s.event) {
-      const ub = s.ub, d = 0.05;
-      if (u < ub) return 0.12 * smoothstep(0, ub, u);
-      if (u < ub + d) { const x = (u - ub) / d; return 0.12 + 0.45 * x * x * x * (x * (6 * x - 15) + 10); } // softened impulse
-      return 0.57 + 0.43 * smoothstep(ub + d, 1, u);
-    }
-    // drift (u^γ) + a staggered logistic leg normalised to 0 at the open and 1 at the close
-    const a0 = sig(-s.tb / s.tw), a1 = sig((1 - s.tb) / s.tw);
-    const leg = (sig((u - s.tb) / s.tw) - a0) / (a1 - a0);
-    return s.tA * Math.pow(u, 0.7 + 0.6 * s.rr) + (1 - s.tA) * leg;
-  };
-  let damp = 1;
-  const genPaths = () => {
-    stocks.forEach(s => {
-      const pct = new Float64Array(NT + 1);
-      if (s.event) {
-        const r = rng(s.s, 'crash'); const nz = bridge(r, NT, .6, 2);
-        for (let t = 0; t <= NT; t++) {
-          let v;
-          if (t <= 123) v = -1.1 * smoothstep(0, 123, t) + 0.15 * Math.sin(t / 9) * (t / 123) * (1 - t / 123) * 4;
-          else if (t <= 129) { const f = (t - 123) / 6; v = -1.1 + (-23 + 1.1) * (1 - Math.pow(1 - f, 2)); }
-          else { const f = (t - 129) / (NT - 129); v = -23 + (s.c + 23) * Math.pow(f, 0.8) + nz[t] * (t < NT ? 1 : 0); }
-          pct[t] = v;
-        }
-        pct[NT] = s.c; s.pct = pct; return;
-      }
-      const S = secF[s.sec];
-      for (let t = 0; t <= NT; t++) {
-        const u = t / NT;
-        pct[t] = s.c * F(s, u) + (s.beta * damp * s.Mlag[t] + (S ? S[t] : 0) + 0.5 * s.sig * damp * s.B[t]) * e[t];
-      }
-      pct[0] = 0; pct[NT] = s.c; s.pct = pct;
-    });
-  };
-  for (let pass = 0; pass < 4; pass++) {
-    genPaths();
-    const tMax = Math.floor(0.26 * NT); let ok = 0;
-    stocks.forEach(s => { let mx = 0; for (let t = 0; t <= tMax; t++) mx = Math.max(mx, Math.abs(s.pct[t])); if (mx <= 0.6) ok++; });
-    M.neckOk = ok / stocks.length;
-    if (M.neckOk >= 0.95) break;
-    damp *= 0.85;
-  }
-
-  /* ---- price paths ---- */
-  stocks.forEach(s => {
-    const P = new Float64Array(NT + 1);
-    for (let t = 0; t <= NT; t++) P[t] = s.c ? s.base + (s.l - s.base) * s.pct[t] / s.c : s.l * (1 + s.pct[t] / 100);
-    P[NT] = s.l; s.P = P;
-  });
-
-  /* ---- levels (selected) ---- */
-  stocks.forEach(s => {
-    if (!s.sel || s.event) return;
-    if (s.x) { s.L = obLevels(s.x); s.ATR = s.x.a; return; }
-    const l = s.l, ATR = l * (0.012 + 0.0015 * Math.min(Math.abs(s.c), 6)); s.ATR = ATR;
-    const L = {};
-    if (s.side > 0) {
-      L.obLo = tick(l - 0.80 * ATR); L.obHi = tick(l - 0.35 * ATR);
-      L.eLo = L.obHi; L.eHi = l; L.E = tick((L.eLo + L.eHi) / 2);
-      L.SL = tick(L.obLo - 0.15 * ATR); L.R = L.E - L.SL; L.T1 = tick(L.E + 1.6 * L.R); L.T2 = tick(L.E + 2.8 * L.R);
-      L.oppLo = L.T2 + 0.1 * ATR; L.oppHi = L.T2 + 0.45 * ATR;
-    } else {
-      L.obLo = tick(l + 0.35 * ATR); L.obHi = tick(l + 0.80 * ATR);
-      L.eLo = l; L.eHi = L.obLo; L.E = tick((L.eLo + L.eHi) / 2);
-      L.SL = tick(L.obHi + 0.15 * ATR); L.R = L.SL - L.E; L.T1 = tick(L.E - 1.6 * L.R); L.T2 = tick(L.E - 2.8 * L.R);
-      L.oppHi = L.T2 - 0.1 * ATR; L.oppLo = L.T2 - 0.45 * ATR;
-    }
-    L.risk = L.R / L.E * 100; L.rr = Math.abs(L.T2 - L.E) / L.R;
-    s.L = L;
-  });
-
-  /* ---- last-leg sculpt ---- */
-  stocks.forEach(s => {
-    if (!s.sel || s.event) return;
-    const L = s.L, r = rng(s.s, 'sculpt');
-    const ubT = (s.ub + 0.05) * NT;
-    const kMin = Math.max(16, Math.ceil((ubT + 42) / 15));
-    let kOB = kMin <= 20 ? kMin + Math.floor(r() * (21 - kMin)) : 20;
-    kOB = clamp(kOB, 16, 20); s.kOB = kOB;
-    const tK = 15 * kOB, tS = tK - 30;
-    const zl = L.obLo, zh = L.obHi, zr = zh - zl;
-    const openF = s.side > 0 ? 0.7 : 0.3, closeF = s.side > 0 ? 0.3 : 0.7;
-    const P0 = s.P[tS];
-    const ext = s.l + s.side * 0.2 * s.ATR;
-    const nz = bridge(r, NT, s.ATR * 0.10, 1);
-    const scr = new Float64Array(NT + 1);
-    const dipF = s.side > 0 ? 0.12 : 0.88, peakF = s.side > 0 ? 0.88 : 0.12;
-    for (let t = tS; t <= NT; t++) {
-      let v;
-      if (t < tK) { const f = smoothstep(tS, tK, t); v = lerp(P0, zl + openF * zr, f) + nz[t] * 0.6 * Math.sin(Math.PI * f); }
-      else if (t <= tK + 15) {
-        const f = (t - tK) / 15; let g;
-        // open -> brief poke toward the far side -> dip -> close
-        if (f < 0.25) g = lerp(openF, peakF * 0.5 + openF * 0.5, f / 0.25);
-        else if (f < 0.7) g = lerp(peakF * 0.5 + openF * 0.5, dipF, (f - 0.25) / 0.45);
-        else g = lerp(dipF, closeF, (f - 0.7) / 0.3);
-        v = zl + clamp(g, 0.06, 0.94) * zr;
-      }
-      else if (t <= tK + 45) { const f = (t - tK - 15) / 30; const g = 1 - Math.pow(1 - f, 2.2); v = lerp(zl + closeF * zr, ext, g) + nz[t] * 0.5 * Math.sin(Math.PI * f); }
-      else { const f = (t - tK - 45) / (NT - tK - 45); v = lerp(ext, s.l, smoothstep(0, 1, f)) + nz[t] * 0.8 * Math.sin(Math.PI * f); }
-      scr[t] = v;
-    }
-    for (let t = tS; t <= NT; t++) { const w = smoothstep(tS, tS + 10, t); s.P[t] = (1 - w) * s.P[t] + w * scr[t]; }
-    s.P[NT] = s.l;
-    s.pctRaw = Float64Array.from(s.pct);
-    for (let t = tS; t <= NT; t++) s.pct[t] = (s.P[t] - s.base) / (s.l - s.base) * s.c;
-    s.pct[NT] = s.c;
-    // plume path: keep only a hint of the late OB retest (the warped axis turns it into tall spikes), and
-    // draw the breakout leg as a sculpted ~2-hour slope (the warped axis turns a 19-min impulse into a cliff).
-    s.pctPlume = new Float64Array(NT + 1);
-    const ub = s.ub, a = Math.min(0.1, ub - 0.06), b = 0.2;
-    const Fs = u => {
-      if (u < ub - a) return 0.12 * smoothstep(0, ub - a, u);
-      if (u < ub + b) { const x = (u - ub + a) / (a + b); return 0.12 + 0.45 * x * x * (3 - 2 * x); }
-      return 0.57 + 0.43 * smoothstep(ub + b, 1, u);
-    };
-    s.ubPlume = ub - a; s.ubPlumeEnd = ub + b;
-    for (let t = 0; t <= NT; t++) { const u = t / NT; s.pctPlume[t] = s.pctRaw[t] + s.c * (Fs(u) - F(s, u)) + 0.3 * (s.pct[t] - s.pctRaw[t]); }
-    s.pctPlume[0] = 0; s.pctPlume[NT] = s.c;
-  });
-
-  /* ---- OHLC / volume / VWAP / VAP ---- */
-  stocks.forEach(s => {
-    const r = rng(s.s, 'ohlc'); const P = s.P;
-    let sd = 0; for (let t = 1; t <= NT; t++) sd += (P[t] - P[t - 1]) ** 2; sd = Math.sqrt(sd / NT) || s.l * 0.0005;
-    let sp = 0; for (let t = 1; t <= NT; t++) sp += (s.pct[t] - s.pct[t - 1]) ** 2; sp = Math.sqrt(sp / NT) || 0.01;
-    const O = new Float64Array(NT + 1), H = new Float64Array(NT + 1), Lo = new Float64Array(NT + 1), C = new Float64Array(NT + 1), V = new Float64Array(NT + 1);
-    let dayH = -1e18, dayL = 1e18, pv = 0, vv = 0; const vwap = new Float64Array(NT + 1);
-    const inOB = t => s.L && t > 15 * s.kOB && t <= 15 * s.kOB + 15;
-    for (let t = 1; t <= NT; t++) {
-      const o = P[t - 1], c = P[t];
-      let h = Math.max(o, c) + Math.abs(gauss(r)) * 0.25 * sd, l = Math.min(o, c) - Math.abs(gauss(r)) * 0.25 * sd;
-      if (inOB(t)) { h = Math.min(h, s.L.obHi); l = Math.max(l, s.L.obLo); }
-      O[t] = o; H[t] = h; Lo[t] = l; C[t] = c;
-      const u = t / NT; const U = 1.8 - 3.2 * u + 3.0 * u * u;
-      const v = s.w * U * (1 + 3 * Math.abs(s.pct[t] - s.pct[t - 1]) / sp) * (0.8 + 0.4 * r());
-      V[t] = v; pv += (h + l + c) / 3 * v; vv += v; vwap[t] = pv / vv;
-      dayH = Math.max(dayH, h); dayL = Math.min(dayL, l);
-    }
-    vwap[0] = P[0];
-    s.O = O; s.H = H; s.Lo = Lo; s.C = C; s.V = V; s.vwap = vwap; s.dayH = dayH; s.dayL = dayL;
-    s.vwapEnd = vwap[NT]; s.volTot = vv;
-    if (s.x) obRealTape(s);
-    s.vwapHold = s.side > 0 ? s.l > s.vwapEnd : s.l < s.vwapEnd;
-  });
-  // candles (15m) for selected
-  stocks.forEach(s => {
-    if (!s.sel) return;
-    const cs = [];
-    for (let k = 0; k < 25; k++) {
-      let o = s.O[15 * k + 1], c = s.C[15 * k + 15], h = -1e18, l = 1e18, v = 0;
-      for (let t = 15 * k + 1; t <= 15 * k + 15; t++) { h = Math.max(h, s.H[t]); l = Math.min(l, s.Lo[t]); v += s.V[t]; }
-      cs.push({ o, h, l, c, v });
-    }
-    s.candles = cs;
-    if (!s.event) {
-      // origin OB = last opposite candle before the ub impulse
-      const kub = Math.floor(s.ub * NT / 15);
-      let ko = -1; for (let k = kub; k >= 0; k--) { const cd = cs[k]; if (s.side > 0 ? cd.c < cd.o : cd.c > cd.o) { ko = k; break; } }
-      if (ko < 0) ko = Math.max(0, kub - 1);
-      s.kOrigin = ko;
-      // force OB candle direction/levels exactly (open 70% close 30% for BUY)
-      const cd = cs[s.kOB], zr = s.L.obHi - s.L.obLo;
-      cd.o = s.L.obLo + (s.side > 0 ? 0.7 : 0.3) * zr; cd.c = s.L.obLo + (s.side > 0 ? 0.3 : 0.7) * zr;
-      cd.h = Math.min(cd.h, s.L.obHi); cd.l = Math.max(cd.l, s.L.obLo);
-    }
-  });
-  // volume-at-price
-  const vap = (s, nb) => {
-    const bins = new Float64Array(nb); const lo = s.dayL, hi = s.dayH, rg = hi - lo || 1;
-    for (let t = 1; t <= NT; t++) {
-      const a = (s.Lo[t] - lo) / rg * nb, b = (s.H[t] - lo) / rg * nb; const span = Math.max(b - a, 1e-6);
-      for (let k = Math.max(0, Math.floor(a)); k <= Math.min(nb - 1, Math.floor(b)); k++) {
-        const ov = Math.min(b, k + 1) - Math.max(a, k); if (ov > 0) bins[k] += s.V[t] * ov / span;
-      }
-    }
-    let mx = 0, poc = 0; for (let k = 0; k < nb; k++) if (bins[k] > mx) { mx = bins[k]; poc = k; }
-    for (let k = 0; k < nb; k++) bins[k] /= mx || 1;
-    return { bins, poc, lo, hi }; // bin 0 = low price
-  };
-  stocks.forEach(s => { if (s.sel) { s.vap18 = vap(s, 18); s.vap24 = vap(s, 24); } });
-
-  /* ---- OI / delta / build-up / pips ---- */
-  const vols = stocks.map(s => s.volTot).sort((a, b) => b - a); const q1 = vols[Math.floor(vols.length / 4)];
-  stocks.forEach(s => {
-    const r = rng(s.s, 'oi');
-    const rb = r();
-    if (s.side > 0) s.bu = rb < .70 ? 'LONG BUILD-UP' : 'SHORT COVERING'; else s.bu = rb < .70 ? 'SHORT BUILD-UP' : 'LONG UNWINDING';
-    const mag = 3 + 11 * Math.min(1, Math.abs(s.c) / 3.5) + 4 * (r() - .5);
-    s._oiMag = mag;
-    s.delta = Math.sign(s.c) * s.w * 12000 * (0.5 + Math.abs(s.c));
-  });
-  const setOI = s => { s.oi = (s.bu === 'LONG BUILD-UP' || s.bu === 'SHORT BUILD-UP') ? s._oiMag : -s._oiMag; };
-  stocks.forEach(setOI);
-
-  /* ---- picks (rule: top-3 by rank, no events, max 2 per sector) ---- */
-  const pickSide = list => {
-    const out = [], cnt = {};
-    for (const s of list) { if (s.event || !s.sel || !s.x || !s.local.pick) continue; if ((cnt[s.sec] || 0) >= 2) { s.secCap = true; continue; } out.push(s); cnt[s.sec] = (cnt[s.sec] || 0) + 1; if (out.length === 3) break; }
-    return out;
-  };
-  M.buyPicks = pickSide(bulls); M.sellPicks = pickSide(bears);
-  // non-pick setups: T2 anchors to structure (the next opposing pool), so R:R varies by name (2.1 – 3.4);
-  // the six tickets keep the exact §3.6 levels (1 : 2.8)
-  const pickSet = new Set([...M.buyPicks, ...M.sellPicks]);
-  stocks.forEach(s => {
-    if (!s.L || s.x || pickSet.has(s)) return;
-    const L = s.L, m = 2.1 + 1.3 * rng(s.s, 'rr')(), sd = s.side;
-    L.T2 = tick(L.E + sd * m * L.R); if (sd * (L.T2 - L.T1) <= 0) L.T2 = tick(L.T1 + sd * 0.4 * L.R);
-    L.oppLo = sd > 0 ? L.T2 + 0.1 * s.ATR : L.T2 - 0.45 * s.ATR; L.oppHi = sd > 0 ? L.T2 + 0.45 * s.ATR : L.T2 - 0.1 * s.ATR;
-    L.rr = Math.abs(L.T2 - L.E) / L.R;
-  });
-  M.buyPicks.forEach((s, i) => { s.pick = i + 1; s.bu = 'LONG BUILD-UP'; setOI(s); });
-  M.sellPicks.forEach((s, i) => { s.pick = i + 1; s.bu = 'SHORT BUILD-UP'; setOI(s); });
-  stocks.forEach(s => {
-    const sec = secMap[s.sec]; const sc = sec ? sec.chg : 0;
-    s.secChg = sc;
-    s.pips = [
-      Math.abs(2 * s.p - 1) >= 0.9,
-      s.side > 0 ? s.bu === 'LONG BUILD-UP' : s.bu === 'SHORT BUILD-UP',
-      s.vwapHold,
-      Math.sign(sc) === s.side || Math.abs(s.c - sc) >= 1.5,
-      s.w >= 0.9 || s.volTot >= q1,
-    ];
-  });
-
-  /* ---- mosaic columns ---- */
-  const colsFor = (list, picks, isBull) => {
-    const sel = list.filter(s => s.sel && !s.event);
-    const rest = sel.filter(s => !picks.includes(s));
-    const c2 = rest.slice(0, 4), c3 = rest.slice(4, 9), c4 = rest.slice(9);
-    const c1 = picks.slice();
-    if (!isBull) { const ev = list.filter(s => s.sel && s.event); c1.push(...ev); }
-    return { c1, c2, c3, c4 };
-  };
-  M.mos = { bull: colsFor(bulls, M.buyPicks, true), bear: colsFor(bears, M.sellPicks, false) };
-  stocks.forEach(s => { if (!s.pctPlume) s.pctPlume = s.pct; });
-  stocks.forEach(s => { if (s.x && s.x.k) obRealPath(s); });
-  M.selected = stocks.filter(s => s.sel);
-  return applyYahooModel(M);
+function buildModel(D){
+ const stocks=D.stocks.map(stock=>({...stock}));
+ if(stocks.some(stock=>!stock.local))throw Error('Terminal requires analyzed OHLCV stocks');
+ const lanes=window.OrderbookUI.orderFlowLanes(stocks),bulls=lanes.filter(s=>s.g==='bull'),bears=lanes.filter(s=>s.g!=='bull').reverse();
+ lanes.forEach((s,i)=>{s.lane=i;s.side=s.g==='bull'?1:-1;s.sel=!!s.top;s.event=false;s.pick=0;});
+ const M={D,stocks,lanes,bulls,bears,bySym:Object.fromEntries(stocks.map(s=>[s.s,s])),secMap:Object.fromEntries(D.sectors.map(s=>[s.sec,s])),nBull:bulls.length,nBear:bears.length,nBullAll:bulls.length,nBearAll:bears.length,eventSym:''};
+ applyYahooModel(M);
+ const picks=list=>{const out=[],counts={};for(const s of list){if(!s.sel||!s.x||!s.local.pick)continue;if((counts[s.sec]||0)>=2){s.secCap=true;continue;}counts[s.sec]=(counts[s.sec]||0)+1;out.push(s);if(out.length===3)break;}return out;};
+ M.buyPicks=picks(bulls);M.sellPicks=picks(bears);for(const list of [M.buyPicks,M.sellPicks])list.forEach((s,i)=>s.pick=i+1);
+ const columns=(list,picks)=>{const rest=list.filter(s=>s.sel&&!picks.includes(s));return {c1:picks.slice(),c2:rest.slice(0,4),c3:rest.slice(4,9),c4:rest.slice(9)};};
+ M.mos={bull:columns(bulls,M.buyPicks),bear:columns(bears,M.sellPicks)};M.selected=stocks.filter(s=>s.sel);return M;
 }
 
 /* ================= layout(Hd): every rect & y ================= */
@@ -1866,7 +1566,7 @@ function buildTiles(M, G, root) {
 }
 
 /* ================= D: trade tickets (the prize) =================
-   Every level and price printed here is exact model output (§3.6). The 5-minute candles are derived in this module
+   Every level and price printed here comes from the analyzed adapter data. The 5-minute candles are derived in this module
    from the model's 1-minute path plus a deterministic, per-symbol micro-structure: consolidation, the order-block
    base candle (range == the OB zone exactly), a displacement that leaves a fair-value gap, and a pullback that wicks
    into the block and is rejected, closing exactly on the LTP. */
@@ -2445,6 +2145,7 @@ function shimmerUpdate(now) {
 /* ---- main loop ---- */
 let SHIM_LAST = 0, COMET_T0 = 0, SWEEP_T0 = 0;
 function fxLoop(now) {
+  if(document.hidden){FX.running=false;return;}
   if (!FX.running || now === FX.last) return;   // every loop in one frame gets the same time: the extra one ends here
   requestAnimationFrame(fxLoop);
   const dt = Math.min(64, now - (FX.last || now)); FX.last = now;
@@ -3101,6 +2802,7 @@ function phSwap(B, holder) {
   if (PH.sh.open) phSheetRender(true, shTop);
   phOnScroll();
   PH.onSwap.forEach(f => { try { f(B); } catch (e) { console.warn(e); } });
+  parent.postMessage({type:'orderbook-terminal-painted'},location.origin);
   PH.swapMs = Math.round(performance.now() - tSwap);
 }
 function phZero(root) { root.querySelectorAll('canvas').forEach(c => { c.width = 0; c.height = 0; }); }
@@ -5235,28 +4937,26 @@ function computeScale(){
   S.stacked=W<1050;S.crest2=false;S.dpr=Math.min(2,window.devicePixelRatio||1);S.reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(!S.stacked){S.s=W/1920;S.Hd=H/S.s;S.tx=clamp(TX_REAL/(12*S.s),1,TX_MAX);S.k=S.s*S.dpr;S.tier3=true;S.crest2=S.tx>=1.15;S.left=0;S.top=OB_FIND_BAND;}
 }
-function renderStage() {
-  const st = $('#stage'), obKeep = obFindKeep();
-  if (typeof FX !== 'undefined') { FX.hover = null; FX.pinned = null; }
-  if (typeof PH !== 'undefined') PH.gen++;
-  st.classList.remove('brush'); const ins = $('#inspector'); if (ins) ins.classList.remove('on');
-  G = layout(S.Hd, M);
-  css(st, { width: 1920, height: S.Hd, left: S.left, top: S.top }); st.style.transform = `scale(${S.s})`;
-  st.classList.toggle('t3off', !S.tier3); st.style.setProperty('--tx', S.tx); st.style.setProperty('--txc', S.crest2 ? Math.min(S.tx, 1.3) : Math.min(S.tx, 1.08)); st.classList.toggle('crest2', !!S.crest2);
-  document.documentElement.style.setProperty('--tx', S.tx);
-  buildCrest(M, G, $('#crest'));
-  const pw = $('#plumeWrap'); pw.innerHTML = ''; pw._lens = null;
-  drawAxis(M, G, pw); drawPlume(M, G, pw); drawWalls(M, G, pw);
-  buildChips(M, G, $('#chips'));
-  const lw = $('#ladderWrap'); lw.innerHTML = ''; lw._lens = null;
-  drawLadder(M, G, lw); drawLens(M, G, lw, null); drawSpine(M, G, lw);
-  buildNodes(M, G, $('#nodes'));
-  buildTiles(M, G, $('#tiles'));
-  buildBridges(M, G, $('#bridges'));
-  buildTickets(M, G, $('#tickets'));
-  const f = $('#footer'); css(f, { top: S.Hd - 21 }); f.textContent = FOOT_TXT;
-  if (typeof afterRender === 'function') afterRender();
-  obFindRestore(obKeep);   // the field placed over the new stage, the pin and the list back (terminal_find.js)
+let stageBuildGeneration=0,stageBuilding=false;
+const yieldPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+function stagePhases(){
+ const st=$('#stage'),keep=obFindKeep();FX.hover=null;FX.pinned=null;PH.gen++;
+ st.classList.remove('brush');$('#inspector')?.classList.remove('on');
+ G=layout(S.Hd,M);css(st,{width:1920,height:S.Hd,left:S.left,top:S.top});st.style.transform='scale('+S.s+')';
+ st.classList.toggle('t3off',!S.tier3);st.style.setProperty('--tx',S.tx);st.style.setProperty('--txc',S.crest2?Math.min(S.tx,1.3):Math.min(S.tx,1.08));st.classList.toggle('crest2',!!S.crest2);document.documentElement.style.setProperty('--tx',S.tx);
+ return [
+  ()=>buildCrest(M,G,$('#crest')),
+  ()=>{const pw=$('#plumeWrap');pw.innerHTML='';pw._lens=null;drawAxis(M,G,pw);drawPlume(M,G,pw);drawWalls(M,G,pw);buildChips(M,G,$('#chips'));const lw=$('#ladderWrap');lw.innerHTML='';lw._lens=null;drawLadder(M,G,lw);drawLens(M,G,lw,null);drawSpine(M,G,lw);buildNodes(M,G,$('#nodes'));performance.mark('orderbook-flow-ready');parent.postMessage({type:'orderbook-terminal-flow-ready'},location.origin);},
+  ()=>buildTiles(M,G,$('#tiles')),
+  ()=>{buildBridges(M,G,$('#bridges'));buildTickets(M,G,$('#tickets'));},
+  ()=>{css($('#footer'),{top:S.Hd-21});$('#footer').textContent=FOOT_TXT;afterRender();obFindRestore(keep);parent.postMessage({type:'orderbook-terminal-painted'},location.origin);performance.mark('orderbook-cards-ready');},
+ ];
+}
+function renderStage(){stageBuildGeneration++;stageBuilding=false;$('#stage').classList.remove('progressive-build');for(const phase of stagePhases())phase();}
+async function renderStageProgressive(){
+ const generation=++stageBuildGeneration;stageBuilding=true;const phases=stagePhases(),st=$('#stage');st.classList.add('progressive-build');
+ try{for(let i=0;i<phases.length;i++){if(generation!==stageBuildGeneration)return;phases[i]();st.dataset.renderPhase=String(i);if(i<phases.length-1)await yieldPaint();}if(generation===stageBuildGeneration)finalState();}
+ finally{if(generation===stageBuildGeneration){stageBuilding=false;st.classList.remove('progressive-build');}}
 }
 // Palette changes preserve geometry and fitted text. Rebuilding every card ran
 // hundreds of layout measurements even though no dimensions had changed.
@@ -5285,19 +4985,18 @@ function boot() {
     started = true; computeScale(); document.body.classList.toggle('stacked', S.stacked); document.documentElement.classList.toggle('stacked', S.stacked);
     try {
       if (S.stacked) { if (typeof renderStack === 'function') renderStack(); }
-      else renderStage();
+      else renderStageProgressive().catch(e=>{stageBuilding=false;console.warn('render failed',e);rerender();});
     } catch (e) { console.warn('render failed', e); }
-    if (!S.stacked) { try { startShow(); } catch (e) { console.warn('show failed', e); $('#stage').classList.remove('pre'); } }
   };
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!started) go(); else lateFonts(); });
-  setTimeout(go, 800);
-  window.addEventListener('orderbook-theme-change', () => { ATOMIC_THEME=true;try{if(started&&!S.stacked&&G&&!FX.show)repaintStageTheme();else if(started)rerender(true);else go();}finally{ATOMIC_THEME=false;} });
+  requestAnimationFrame(go);
+  if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(lateFonts);
+  window.addEventListener('orderbook-theme-change', () => { ATOMIC_THEME=true;try{if(started&&!S.stacked&&G&&!FX.show&&!stageBuilding)repaintStageTheme();else if(started)rerender(true);else go();}finally{ATOMIC_THEME=false;} });
   let to = null; window.addEventListener('resize', () => { clearTimeout(to); to = setTimeout(() => { if (started) rerender(true); else go(); }, 120); });
 }
 let LATE_FONTS = false;
 function lateFonts() {
   if (LATE_FONTS) return; LATE_FONTS = true;
-  const doIt = () => { if (FX.show) { setTimeout(doIt, 300); return; } rerender(); };
+  const doIt = () => { if (FX.show||stageBuilding) { setTimeout(doIt, 300); return; } rerender(); };
   doIt();
 }
 function rerender(resize) {
@@ -5312,6 +5011,7 @@ function rerender(resize) {
 }
 OBF_FEED.onUpdate = function (d) { if (FX.show) { setTimeout(() => { if (OBF_FEED.data === d) OBF_FEED.onUpdate(d); }, 300); return; }
   let m2; try { m2 = buildModel(d); } catch (e) { console.warn('model failed', e); return; } M = m2; C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5)); if (OB_PEEK) { if (PEEK) obPeek(PEEK); } else rerender(); };
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G&&!S.stacked&&!FX.running){FX.running=true;FX.last=0;requestAnimationFrame(fxLoop);}});
 OBF_FEED.ready.then(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot(); });
 
 })();

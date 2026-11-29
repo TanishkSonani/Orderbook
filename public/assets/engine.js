@@ -91,6 +91,9 @@ export function analyzeStock(stock,end=Infinity){
 }
 export function rankStocks(stocks,end=Infinity){
   const analyzed=stocks.map(s=>analyzeStock(s,end)).filter(Boolean);
+  return rankAnalyzedStocks(analyzed);
+}
+export function rankAnalyzedStocks(analyzed){
   for(const direction of ['bullish','bearish']){
     const sorted=analyzed.filter(s=>s.direction===direction&&!s.choppy).sort((a,b)=>a.directionalStrength!=null&&b.directionalStrength!=null?Math.abs(b.directionalStrength)-Math.abs(a.directionalStrength):b.score-a.score||b.strength-a.strength);
     const sectors=new Map();let picks=0;

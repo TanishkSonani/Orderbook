@@ -1,3 +1,6 @@
+import {createGzip} from 'node:zlib';
+import {acceptsGzip} from './server/http-response.mjs';
+import {sendJson} from './server/http-response.mjs';
 import http from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
@@ -18,16 +21,18 @@ const server = http.createServer(async(req,res)=>{
       await market.ready;
       if(pathname==='/api/yahoo/refresh')market.refresh().catch(()=>{});
       if(!['/api/yahoo/refresh','/api/yahoo/status','/api/yahoo/market'].includes(pathname)){res.writeHead(404);res.end();return;}
-      res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
-      res.end(JSON.stringify(pathname==='/api/yahoo/market'?market.snapshot():market.status()));return;
+      await sendJson(req,res,pathname==='/api/yahoo/market'?market.snapshot():market.status());return;
     }
     const relative = pathname==='/' || pathname.startsWith('/app/') ? 'index.html' : pathname.replace(/^\/+/, '');
     const filename = path.resolve(root,relative);
     if(!filename.startsWith(root+path.sep)){res.writeHead(403);res.end('Forbidden');return;}
     const info=await stat(filename);
     if(!info.isFile())throw new Error('not-file');
-    res.writeHead(200,{'Content-Type':types[path.extname(filename)]||'application/octet-stream','Content-Length':info.size,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors "+(pathname==='/terminal.html'?"'self'":"'none'")});
-    if(req.method==='HEAD'){res.end();return;}createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
+    const etag='W/"'+info.size.toString(16)+'-'+Math.floor(info.mtimeMs).toString(16)+'"';
+    if(req.headers['if-none-match']===etag){res.writeHead(304,{'ETag':etag,'Cache-Control':'no-cache'});res.end();return;}
+    const compressed=info.size>1024&&/\.(?:html|js|mjs|css|svg|json)$/.test(filename)&&acceptsGzip(req.headers['accept-encoding']);
+    res.writeHead(200,{'Vary':'Accept-Encoding',...(compressed?{'Content-Encoding':'gzip'}:{'Content-Length':info.size}),'ETag':etag,'Content-Type':types[path.extname(filename)]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors "+(pathname==='/terminal.html'?"'self'":"'none'")});
+    if(req.method==='HEAD'){res.end();return;}const input=createReadStream(filename);input.on('error',()=>res.destroy());if(compressed){const output=createGzip({level:4});output.on('error',()=>res.destroy());res.on('close',()=>{input.destroy();output.destroy();});input.pipe(output).pipe(res);}else{res.on('close',()=>input.destroy());input.pipe(res);}
   }catch{res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('Not found');}
 });
 server.listen(port,'127.0.0.1',()=>console.log(`OrderBook is ready at http://localhost:${port}\nYahoo Finance data loads when you open the terminal. No broker token required. Press Ctrl+C to stop.`));

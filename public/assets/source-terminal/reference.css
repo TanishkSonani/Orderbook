@@ -1485,3 +1485,9 @@ body.stacked #obFind{display:none}
 :root{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
 
 .rk[data-movement]::after{content:attr(data-movement);position:absolute;right:0;top:100%;white-space:nowrap;font:600 9px var(--f-num);color:var(--ink-2)}.tile.rank-entered{animation:rank-entry 1.2s ease-out}@keyframes rank-entry{from{box-shadow:0 0 18px rgba(var(--sc),.7)}to{box-shadow:none}}
+
+.chart-loading{background:var(--panel)}.chart-loading::after{content:'Loading chart…';position:absolute;inset:0;display:grid;place-items:center;color:var(--ink-2);font:11px var(--f-num);pointer-events:none}
+
+#stage.progressive-build #plumeWrap{animation:flow-arrive .6s ease-out both}#stage.progressive-build #tiles,#stage.progressive-build #tickets{animation:cards-arrive .18s ease-out both}@keyframes flow-arrive{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@keyframes cards-arrive{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){#stage.progressive-build #plumeWrap,#stage.progressive-build #tiles,#stage.progressive-build #tickets{animation:none}}
+
+#stage.progressive-build #tickets:empty::before{content:"Preparing setups…";position:absolute;left:1368px;top:104px;width:528px;height:110px;border:1px solid var(--hair);border-radius:10px;background:var(--panel);color:var(--ink-2);display:grid;place-items:center;font:600 14px var(--f-ui)}

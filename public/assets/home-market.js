@@ -1,4 +1,5 @@
-const OB={esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt:{num:(v,d=0)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}),time:v=>String(v)}};
+import {formatNumber} from './format.js';
+const OB={esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt:{num:(v,d=0)=>formatNumber(v||0,d),time:v=>String(v)}};
 /* Member home market card, drawn in the Order Block look. Loaded before home.js, which calls
    OB.homeMarket.* on every render.
 

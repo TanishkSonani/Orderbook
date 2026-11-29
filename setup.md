@@ -168,7 +168,7 @@ For development with automatic server restarts:
 npm run dev
 ```
 
-Reload the browser after changing frontend modules. The app has no bundler or hot-module-replacement service.
+Reload the browser after changing frontend modules. The app has no bundler or hot-module-replacement service. Worker and native chart modules load locally as needed; the terminal frame loads when opened. See [performance.md](docs/performance.md) for loading behavior and measurements.
 
 ## Troubleshooting
 

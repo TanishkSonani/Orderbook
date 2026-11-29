@@ -1,3 +1,4 @@
+import {formatNumber} from './format.js';
 import {createChart,CandlestickSeries,LineSeries,HistogramSeries,LineStyle,ColorType,CrosshairMode} from './vendor/lightweight-charts-5.3.0.mjs';
 import {aggregateBars,vwapSeries} from './engine.js';
 import {layoutChartLabels} from './chart-labels.js';
@@ -5,7 +6,7 @@ import {displayedOrderBlocks} from './order-block-display.js';
 
 const IST_SECONDS=19800;
 export const chartTime=milliseconds=>Math.floor(milliseconds/1000)+IST_SECONDS;
-const number=value=>Number(value).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const number=value=>formatNumber(value);
 function colors(){const light=document.documentElement.dataset.theme==='light';return {light,background:light?'#ffffff':'#0b1015',text:light?'#5b687a':'#748092',grid:light?'#e9edf1':'#161f27',green:light?'#009c6d':'#00e79a',red:light?'#d93156':'#ff426a',grey:light?'#8794a1':'#657384',gold:light?'#ab7300':'#ffc345',white:light?'#182b35':'#e4f8ef',blue:light?'#5277bf':'#5f86c1'};}
 
 class SetupPrimitive{
