@@ -5053,6 +5053,7 @@ function lateFonts() {
 }
 window.addEventListener('orderbook-layout-change',()=>rerender(true));
 function rerender(resize) {
+  if(!OBF_FEED.data)return;
   if(nativeView())return;
   if(!M)M=buildModel(OBF_FEED.data);
   if (!window.innerWidth || !window.innerHeight) return;   // hidden / unsized frame: the next resize renders

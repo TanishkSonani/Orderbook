@@ -130,3 +130,7 @@ Alternate windows change return, efficiency and ranking inputs while structural 
 FLAT means the absolute selected-window return is within a configurable threshold (default 0.1%). It is independent of CHOPPY, which describes directional efficiency. The distribution band shows the 10th–90th percentile of aligned constituent returns; it is not a confidence interval. Sector labels show constituent counts and mean/median selected-window return; Home UP/DOWN still follows constituent majority versus previous close. Full-universe calculations are retained when visual emphasis changes. Dense SVG paths sample actual closes for display; hover/detail charts fetch original candles.
 
 The initial board is already analyzed by a server worker. Summary candle arrays are explicitly marked and cannot be treated as full OHLCV history. Flow is requested separately, and popup/detail/liquidity histories are fetched on intent. Browser-side sample/file imports retain the same analysis engine.
+
+## Actual observed flow in Modern (2.0.1)
+
+Modern uses a symmetric linear percentage-return scale around zero. Every point comes from an observed close at its actual minute-end timestamp. A path can cross zero regardless of its current setup classification; colour identifies that classification rather than modifying prices. Missing minute intervals break the path. Display sampling retains first/last points, bucket extremes and gap boundaries. Classic keeps its existing grouped presentation.

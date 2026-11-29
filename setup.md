@@ -195,7 +195,7 @@ Back up browser-local records before substantial changes, then update your check
 git pull --ff-only
 ```
 
-Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.0 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
+Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.1 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
 
 ## Providers, tokens and recorded sessions
 
@@ -203,6 +203,8 @@ Open **Settings → Data providers → Kotak Neo API token** to save or remove a
 
 Settings also imports genuine futures/options JSON, exchange EOD CSV/ZIP files and optional local logos. [Read the formats, validation rules and private storage locations](docs/providers-and-recordings.md). OI-derived panels need those actual imports; Yahoo alone cannot populate them.
 
-The market toolbar exposes Day/hour/15-minute windows and Sessions. **Display options** contains emphasis, mean/median sector metrics, FLAT, logos and Responsive/Classic selection. Window baselines require actual aligned candles: missing minutes remain unavailable. The detailed chart's candle interval is independent of the scanner window.
+The market toolbar exposes Day/hour/15-minute windows and Sessions. **Display options** contains emphasis, mean/median sector metrics, FLAT, logos and Classic/Modern selection. Window baselines require actual aligned candles: missing minutes remain unavailable. The detailed chart's candle interval is independent of the scanner window.
 
 Recording is enabled by default. Set ORDERBOOK_RECORDING=0 before starting to disable it. Sessions and imported evidence remain under .cache/; there is no automatic retention cleanup. Back up this directory privately if you need the records. The compact **Data status** control expands provider, coverage and freshness details; it is hidden on Settings, Journal and Feedback. Partial coverage stays visibly labelled.
+
+Classic is the default for new/reset preferences. An explicitly saved Modern selection remains selected. Modern shows actual observed percentage returns on one linear scale; paths can cross zero and missing minutes break the line. Its desktop board adapts card density to the available height.
