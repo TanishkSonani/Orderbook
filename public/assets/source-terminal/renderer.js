@@ -340,7 +340,8 @@ let PEEK = null;
 function obPeekBoot() {
   const R = document.documentElement, st = $('#stage'), i = $('#inspector');
   R.classList.add('peek'); st.classList.remove('pre');
-  try { M = buildModel(OBF_FEED.data); } catch (e) { console.warn('model failed', e); return; }
+  try { M = buildModel(OBF_FEED.data);
+    C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5)); } catch (e) { console.warn('model failed', e); return; }
   S.s = 1; S.tx = 1; S.stacked = false; S.dpr = Math.min(2, window.devicePixelRatio || 1); S.k = S.dpr;
   R.style.setProperty('--tx', 1); st.style.setProperty('--tx', 1);
   css(i, { left: PEEK_PAD, top: PEEK_PAD });
@@ -786,6 +787,7 @@ const FONT_UI = "'Inter Tight',-apple-system,'SF Pro Display','Segoe UI',Roboto,
 const FONT_NUM = "'JetBrains Mono','SF Mono',Menlo,Consolas,monospace";
 const FONT_TK = "'Barlow Condensed','Arial Narrow','Roboto Condensed',sans-serif";
 
+let ATOMIC_THEME=false;
 const S = { s: 1, dpr: 1, k: 1, Hd: 1080, tx: 1, stacked: false, reduced: false, tier3: true };
 const $ = (sel, root = document) => root.querySelector(sel);
 function el(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
@@ -1770,6 +1772,7 @@ function buildTile(M, T, parent, mode, defer) {
   T.tkFit = tickerFit(s.s, sp.tk0, sp.tkAvail, sp.floor); applyTicker(T.tkEl, T.tkFit);
   const rk = el('div', 'rk', d, String(s.rank).padStart(2, '0')); T.rkEl = rk;
   rk.style.fontSize = sp.rkFs.toFixed(2) + 'px';
+  const movement=window.OrderbookUI.rankMovementText(s.local||{});if(movement){rk.dataset.movement=movement;rk.title='Movement since previous minute: '+movement;d.classList.toggle('rank-entered',!!s.local.enteredTopTen&&Date.now()-(s.local.rankEntryAt||0)<1500);}
   ['tl', 'tr', 'bl', 'brr'].forEach(c => el('div', 'br ' + c, d));
   if (pick) {
     el('div', 'latch', d);
@@ -1862,7 +1865,7 @@ function buildTiles(M, G, root) {
    from the model's 1-minute path plus a deterministic, per-symbol micro-structure: consolidation, the order-block
    base candle (range == the OB zone exactly), a displacement that leaves a fair-value gap, and a pullback that wicks
    into the block and is rejected, closing exactly on the LTP. */
-const C5N = 75;                               // 09:15 -> 15:30 in 5-minute candles
+let C5N = 75;                               // 09:15 -> 15:30 in 5-minute candles
 const TK_PITCH = 3.7;                         // design px per candle (3px body + gap)
 const TKF = { val: 11, lab: 8, hard: 9.4 };   // real-px floors: decision values, labels, last resort
 
@@ -1947,10 +1950,10 @@ function chartGeom(s, cw, ch, opt) {
   const L = s.L, C = candles5(s);
   const vpW = opt.vp ? (opt.vpW || 20) : 0, x0 = vpW ? vpW + 4 : 3;
   const gutX = cw - opt.gutW, nowX = Math.round(gutX - opt.projW), area = nowX - 3 - x0;
-  const nFit = clamp(Math.floor(area / TK_PITCH), 36, C5N);
+  const nFit = clamp(Math.floor(area / TK_PITCH), Math.min(36,C5N), C5N);
   let k0 = C5N - nFit;
   // never open the chart on the breakout candle: show a proper consolidation first, or start after it
-  if (C.kub + 2 >= k0 && C.kub - k0 < 6) { const alt = Math.max(0, C.kub - 6); k0 = area / (C5N - alt) >= 3.4 ? alt : Math.min(C.kub + 3, C5N - 36); }
+  if (C.kub + 2 >= k0 && C.kub - k0 < 6) { const alt = Math.max(0, C.kub - 6); k0 = area / (C5N - alt) >= 3.4 ? alt : Math.min(C.kub + 3, Math.max(0,C5N - 36)); }
   if (C.real) k0 = C.off;
   const n = C5N - k0, pitch = area / (C.real ? Math.max(n, 24) : n), xs = C.real ? x0 + area - n * pitch : x0;
   let lo = Math.min(L.SL, L.T2), hi = Math.max(L.SL, L.T2);
@@ -3046,11 +3049,11 @@ function renderStack() {
   PH.risen = S.risen || (S.risen = new Set());
   phSideMode();
   const gen = ++PH.gen;
-  phBuild(gen).catch(e => console.warn('phone build failed', e));
+  phBuild(gen,ATOMIC_THEME).catch(e => console.warn('phone build failed', e));
 }
-async function phBuild(gen) {
+async function phBuild(gen,atomic=false) {
   const W = phContentW(), geo = phGeo(W), m = M;
-  const B = { gen, M: m, W, geo, wide: geo.wide, secs: [], tiers: [], tiles: [], tileBy: {}, bays: [], lens: {}, eventBay: null };
+  const B = { gen, atomic, M: m, W, geo, wide: geo.wide, secs: [], tiers: [], tiles: [], tileBy: {}, bays: [], lens: {}, eventBay: null };
   const holder = el('div', 'phnext'); PH.page.appendChild(holder);
   const body = B.body = el('div', 'phbody' + (geo.wide ? ' wide' : '') + (geo.wide && W < 700 ? ' r3' : ''), holder);   // each body carries its own variant
   const steps = [phBuildMarket, b => phBuildFlow(b, 0), b => phBuildFlow(b, 1), b => phBuildFlow(b, 2), b => phBuildBranch(b, 1), b => phBuildBays(b, 1), b => phBuildBranch(b, -1), b => { phBuildBays(b, -1); phBuildEvent(b); }, phBuildFoot];
@@ -3058,10 +3061,11 @@ async function phBuild(gen) {
   for (const step of steps) {
     if (gen !== PH.gen || m !== M || !S.stacked) { phZero(holder); holder.remove(); return; }   // !S.stacked: the frame went to the desktop stage
     const t0 = performance.now(); step(B); B.ms.push(Math.round(performance.now() - t0));   // PH.buildMs: one task per section
-    await phYield();
+    if(!atomic)await phYield();
   }
   if (gen !== PH.gen || m !== M || !S.stacked) { phZero(holder); holder.remove(); return; }
   B.cw = W; B.theme = document.documentElement.getAttribute('data-theme') || 'dark';
+  B.body.dataset.renderTheme=B.theme;
   phSwap(B, holder);
 }
 /* the swap waits while a finger is down, while the page scrolls (idle ≥150 ms) and while an intro plays */
@@ -3069,7 +3073,7 @@ function phSwap(B, holder) {
   if (B.gen !== PH.gen || !S.stacked) { phZero(holder); holder.remove(); return; }   // never takes G / PULSE from the desktop stage
   if (PH.body) {
     const busy = PH.introBusy && PH.introBusy();
-    if (PH.finger || performance.now() - PH.lastScroll < 150 || busy) { setTimeout(() => phSwap(B, holder), busy ? 300 : 160); return; }
+    if (!B.atomic&&(PH.finger || performance.now() - PH.lastScroll < 150 || busy)) { setTimeout(() => phSwap(B, holder), busy ? 300 : 160); return; }
   }
   const first = !PH.body, tSwap = performance.now();
   const a = first ? phAnchorStored() : B.cw !== PH.cw && PH.idleA && PH.idleA.cw === PH.cw ? PH.idleA.a : phAnchorCapture();
@@ -5269,6 +5273,7 @@ function boot() {
   };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!started) go(); else lateFonts(); });
   setTimeout(go, 800);
+  window.addEventListener('orderbook-theme-change', () => { ATOMIC_THEME=true;try{if(started)rerender(true);else go();}finally{ATOMIC_THEME=false;} });
   let to = null; window.addEventListener('resize', () => { clearTimeout(to); to = setTimeout(() => { if (started) rerender(true); else go(); }, 120); });
 }
 let LATE_FONTS = false;
@@ -5288,7 +5293,7 @@ function rerender(resize) {
   } catch (e) { console.warn('rerender failed', e); }
 }
 OBF_FEED.onUpdate = function (d) { if (FX.show) { setTimeout(() => { if (OBF_FEED.data === d) OBF_FEED.onUpdate(d); }, 300); return; }
-  let m2; try { m2 = buildModel(d); } catch (e) { console.warn('model failed', e); return; } M = m2; if (OB_PEEK) { if (PEEK) obPeek(PEEK); } else rerender(); };
+  let m2; try { m2 = buildModel(d); } catch (e) { console.warn('model failed', e); return; } M = m2; C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5)); if (OB_PEEK) { if (PEEK) obPeek(PEEK); } else rerender(); };
 OBF_FEED.ready.then(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot(); });
 
 })();

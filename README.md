@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.5.0-5B6EF5)
+![Version](https://img.shields.io/badge/version-1.6.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -20,8 +20,8 @@ Orderbook is a local-first market analysis terminal for traders who want one vie
 | Full F&O stock scan | Every eligible stock in NSE's current individual-stock derivatives list, with an explicit loaded/eligible count. |
 | Market flow terminal | Bullish/bearish participation, sector context, directional connections and ranked stock profiles. |
 | Order-block charts | Current and historical price bands, origin candles, confirmation times, VWAP, invalidation and projected targets. |
-| Sector report | Which sectors have more advancing than declining stocks, sorted strongest to weakest. |
-| Ranked setups | Conviction sorting, search, sector/direction filters and stock drill-down. |
+| Sector report | Majority-based UP/DOWN breadth, with descending average-return or normalized-strength ranking. |
+| Ranked setups | Conviction sorting, minute-to-minute rank movement, top-ten entry highlights, filters and stock drill-down. |
 | Watchlist | A browser-local shortlist that survives reloads. |
 | Risk calculator | Cash-equity position sizing from capital, entry, stop and risk budget. |
 | Trading journal | Long/short trades, fees, net P&L, equity, drawdown, a monthly calendar and CSV import/export. |
@@ -102,6 +102,14 @@ Record fees as well as entry/exit prices. The journal calculates closed-trade ne
 
 The [screenshot gallery](docs/screenshots/README.md) also includes expanded navigation, settings and data-source controls.
 
+## New in 1.6
+
+- Immediate, consistent theme repaint across the terminal, charts and scrollbars.
+- Full setup history with confirmation-time stop/target lines; current setup labels stay prominent.
+- Home chart previews with two-column stats on desktop hover and phone tap.
+- NSE 2026 holiday/special-session handling, minute-boundary refresh scheduling and visible candle freshness.
+- Rank movement, brief top-ten entry highlights, corporate-action-aware daily baselines and an optional sector-strength view.
+
 ## Run it locally
 
 You need Git and **Node.js 22 or newer**. Node.js 24 is the locally tested runtime; CI checks Node.js 22 and 24. Browser assets and charting dependencies are already included, so **no package installation is required to run the app**.
@@ -134,7 +142,7 @@ npm test
 npm run check
 ```
 
-The current release includes **47 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
+The current release includes **54 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
 
 ```text
 public/              Browser application, styles, fonts and vendored charts
@@ -150,12 +158,6 @@ Read the [developer guide](docs/developer-guide.md) for architecture, API contra
 
 ## Current boundaries
 
-Journal entries, watchlists and preferences are stored in the current browser. Imported market data lasts for the current tab session. There is no cloud sync, authentication, billing, shared community, video-course service or order execution. The server binds to `127.0.0.1`; publishing this repository does not deploy the application.
+Journal entries, watchlists and preferences are stored in the current browser. Imported market data lasts for the current tab session. There is no cloud sync, authentication, billing or order execution. The server binds to `127.0.0.1`; publishing this repository does not deploy the application.
 
 Planned directions include a broker-backed live feed, derivatives OI/depth, historical storage and server-backed journal persistence. **Kotak Neo is not integrated in this release.**
-
-## Credits and licensing
-
-TradingView Lightweight Charts and the bundled fonts retain their upstream licenses. Terminal presentation code and icons were adapted from OrderBlock frontend materials reviewed during development; the market adapter and analytics are independent. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-A project-wide license has not yet been selected. Public repository visibility is not a replacement for a license grant.

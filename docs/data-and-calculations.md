@@ -14,11 +14,21 @@ Coverage is the number of eligible stocks with valid candles from the selected l
 
 ## Yahoo adapter
 
-The backend requests one-minute chart data over five days and daily chart data over three months. It selects the latest regular IST session, excludes malformed/null candles, and requires at least two usable session candles. Daily history is cached for 12 hours.
+The backend requests one-minute chart data over five days and daily chart data over three months. It selects the latest exchange-calendar session, excludes malformed/null candles, and can display the first usable opening candle. Daily history is cached for 12 hours.
 
-The previous-close baseline prefers the preceding minute session, with explicit metadata/daily-history fallbacks. When daily/minute price scales disagree, compatible history can be aligned; otherwise that daily baseline is disabled and a quality warning is retained. The app does not manufacture a large return from inconsistent scales.
+The previous-close baseline prefers the preceding minute session, aligned across reported split/bonus ratios without applying them twice to already adjusted minute prices; metadata/daily-history fallbacks remain explicit. When daily/minute price scales disagree, compatible history can be aligned; otherwise that daily baseline is disabled and a quality warning is retained. The app does not manufacture a large return from inconsistent scales.
 
 This is a public Yahoo chart interface, not a broker-authenticated exchange feed or an availability/freshness guarantee. Requests are paced and coalesced. HTTP 429 causes a cooldown; a failed request retains the last fetched candles and their timestamp.
+
+## Calendar, refreshes and adjustments
+
+The shared [exchange calendar](../public/assets/exchange-calendar.js) carries NSE circular references for 2026 holidays, the Budget Sunday and Muhurat trading. Status, candle filtering and terminal timestamps use this same calendar. The cash-equity Muhurat window covers 14:20–15:30; it does not model the per-security closing-auction eligibility list. Other calendar years are visibly unverified until their exchange schedule is added. Announced amendments must be incorporated into this bundled calendar.
+
+The server checks every three seconds and schedules paced scans just after minute boundaries. It does not promise synchronized delivery from Yahoo. Status exposes latest/oldest candle timestamps, fresh-stock counts and whether timestamps differ by more than one minute. Membership coverage and candle freshness are separate facts.
+
+Rank movements compare observed minute snapshots within one session and direction. The first snapshot has no previous rank. Updates within the same minute share a baseline; a new session resets it. Top-ten entry flashes briefly once observed. Missing provider minutes cannot be reconstructed as actual historical rank observations.
+
+Daily OHLC ranges use Yahoo adjusted-close/close factors where provided, retaining price-scale alignment with minute candles. This handles provider-reported split/bonus/dividend adjustments without multiplying a split twice. A reported action session without a usable adjustment factor is excluded from the range baseline and produces a quality warning. Unreported actions or incorrect provider adjustments remain provider limitations.
 
 ## Return, direction and breadth
 
@@ -32,7 +42,7 @@ Consequently, a stock's session direction can differ from the sign of its quoted
 
 Opening-detail mode projects elapsed-time fraction as `fraction ** 0.6`; Uniform time uses linear spacing. Actual prices and timestamp labels are retained. The vertical overview is rank-mapped, rather than a conventional linear price chart.
 
-Sector direction uses advancing/declining counts against previous close. Unchanged shares do not vote. Sector return is an equal-weight arithmetic mean of loaded members, not a market-cap-weighted index or money-flow amount. Rows sort descending by that return.
+Sector direction uses advancing/declining counts against previous close. Unchanged shares do not vote. Sector return is an equal-weight arithmetic mean of loaded members, not a market-cap-weighted index or money-flow amount. Rows default to descending return. The separate **Normalized strength** option ranks sectors by the mean signed `(last - open) / average daily move` of members with valid baselines. Missing baselines are excluded from that mean. UP/DOWN still follows constituent majority.
 
 ## Strength, choppiness and conviction
 
@@ -64,7 +74,7 @@ The detector consumes **only completed five-minute bars**:
 6. A later completed close below a bullish block's low, or above a bearish block's high, invalidates it.
 7. Select the latest active block matching the stock's session direction.
 
-Each block retains the origin, structure level, confirmation close/volume, relative confirmation volume and invalidation time. The charts show historical periods and keep the selected block visible even when it falls outside the history-display limit.
+Each block retains the origin, structure level, confirmation close/volume, relative confirmation volume and invalidation time. Charts show every detected setup in the loaded session; there is no default history count cutoff. Each historical setup keeps its own stop/target lines until replacement or invalidation. Only the selected setup carries labels.
 
 The reference product's captured renderer accepts low/high and setup-history values from its backend. That does **not** reveal its private detector. Preview-only synthetic ATR geometry is not treated as evidence of an actual institutional-zone algorithm.
 
@@ -72,7 +82,7 @@ The reference product's captured renderer accepts low/high and setup-history val
 
 - Entry/reference is the selected block's upper boundary for bullish setups, lower boundary for bearish setups.
 - Invalidation is beyond the opposite edge by **0.15× five-minute ATR**. ATR here is a mean of recent true ranges, not a claim to match a proprietary smoother.
-- The first target uses recent source-candle extremes with a minimum two-risk-unit distance. The second extends another 1.5 risk units beyond that target.
+- The first target uses source-candle extremes known at confirmation, with a minimum two-risk-unit distance. Stop/target levels are frozen from that confirmation-time data, so later candles do not rewrite an old setup. The second extends another 1.5 risk units beyond that target.
 - Displayed R:R uses the second target relative to entry/invalidation.
 - Additional levels use completed-bar pivots and session context. They are independent estimates.
 - Volume-at-price profiles spread candle volume over each candle's low/high range. A candle-direction split is **not** exchange bid/ask delta, resting orders or trade aggression.

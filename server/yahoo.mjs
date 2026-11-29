@@ -1,10 +1,12 @@
+import {candleInSession,marketSession,exchangeSession} from '../public/assets/exchange-calendar.js';
+import {adjustedDailyHistory,splitAlignedPreviousClose} from './corporate-actions.mjs';
 const IST_OFFSET=19800000;
 export const sessionDate=time=>new Date(time+IST_OFFSET).toISOString().slice(0,10);
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 export class YahooDataError extends Error{constructor(message,status=502){super(message);this.name='YahooDataError';this.status=status;}}
 export async function fetchYahooChart(symbol,{interval='1m',range='5d',fetchImpl=fetch}={}){
   if(!/^[A-Z0-9&._-]{1,35}$/.test(symbol))throw new YahooDataError('Invalid Yahoo symbol',400);
-  const url=new URL('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol));url.searchParams.set('interval',interval);url.searchParams.set('range',range);url.searchParams.set('includePrePost','false');url.searchParams.set('events','splits');
+  const url=new URL('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol));url.searchParams.set('interval',interval);url.searchParams.set('range',range);url.searchParams.set('includePrePost','false');url.searchParams.set('events','div,splits');
   const response=await fetchImpl(url,{headers:{'User-Agent':'OrderBook-Local/1.1 (personal market analysis)','Accept':'application/json'},signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw new YahooDataError(response.status===429?'Yahoo Finance rate limit reached. Refresh is paused for 2 minutes.':`Yahoo Finance returned HTTP ${response.status} for ${symbol}.`,response.status);
   const data=await response.json();const chart=data.chart?.result?.[0];
@@ -19,12 +21,13 @@ export function parseCandles(chart){
 }
 export function normalizeYahooStock(definition,intraday,daily=null,now=Date.now()){
   const [symbol,name,sector]=definition;
-  const all=parseCandles(intraday).filter(b=>{const d=new Date(b.time+IST_OFFSET),minute=d.getUTCHours()*60+d.getUTCMinutes();return minute>=555&&minute<930;});
+  const all=parseCandles(intraday).filter(b=>candleInSession(b.time));
   if(!all.length)throw new YahooDataError(`No regular-session candles available for ${symbol}.`,404);
   const date=sessionDate(all.at(-1).time),bars=all.filter(b=>sessionDate(b.time)===date);
-  if(bars.length<2)throw new YahooDataError(`${symbol}: waiting for at least two regular-session candles.`,425);
+
   const dailyBars=daily?parseCandles(daily):[];
   const history=dailyBars.filter(b=>sessionDate(b.time)<date);
+  const adjusted=adjustedDailyHistory(daily,dailyBars,sessionDate);
   const minutePrevious=all.filter(b=>sessionDate(b.time)<date).at(-1);
   const dailyCurrent=dailyBars.find(b=>sessionDate(b.time)===date);
   let dailyScaleFactor=1;const qualityWarnings=[];
@@ -40,13 +43,13 @@ export function normalizeYahooStock(definition,intraday,daily=null,now=Date.now(
   const metaPrevious=[meta.previousClose,meta.regularMarketPreviousClose].find(n=>finite(n)&&n>0);
   const sameSessionMeta=meta.regularMarketTime&&sessionDate(meta.regularMarketTime*1000)===date;
   const metaFromChange=sameSessionMeta&&finite(meta.regularMarketPrice)&&finite(meta.fulldayChange)?meta.regularMarketPrice-meta.fulldayChange:null;
-  const previousClose=minutePrevious?.close??metaPrevious??(metaFromChange>0?metaFromChange:null)??(history.at(-1)&&dailyScaleFactor?history.at(-1).close*dailyScaleFactor:null)??bars[0].open;
+  const previousClose=splitAlignedPreviousClose(minutePrevious,date,intraday,daily,sessionDate,dailyScaleFactor)??metaPrevious??(metaFromChange>0?metaFromChange:null)??(history.at(-1)&&dailyScaleFactor?history.at(-1).close*dailyScaleFactor:null)??bars[0].open;
   const cutoff=Date.parse(date+'T00:00:00+05:30')-50*86400000;
-  const completed=history.filter(b=>b.time>=cutoff&&b.high>b.low);
-  const averageDailyMove=completed.length&&dailyScaleFactor?completed.reduce((total,b)=>total+b.high-b.low,0)/completed.length*dailyScaleFactor:null;
-  return {symbol,name,sector,previousClose,averageDailyMove,baselineSessions:completed.length,baselineMethod:averageDailyMove?'mean completed daily high-low over preceding 50 calendar days':null,dailyScaleFactor,qualityWarnings,normalizationVersion:2,eventRisk:false,bars,source:'yahoo',yahooSymbol:meta.symbol||symbol+'.NS',currency:meta.currency||'INR',sessionDate:date,providerTimestamp:meta.regularMarketTime?meta.regularMarketTime*1000:null,fetchedAt:now,previousCloseSource:minutePrevious?'previous completed minute session':metaPrevious||metaFromChange?'Yahoo metadata':history.at(-1)&&dailyScaleFactor?'scale-aligned daily close':'session-open fallback'};
+  const completed=adjusted.bars.filter(b=>sessionDate(b.time)<date&&b.time>=cutoff&&b.high>b.low);
+  const adjustedCurrent=adjusted.bars.find(b=>sessionDate(b.time)===date);
+  const adjustmentAnchor=adjustedCurrent?.adjustmentFactor??1;
+  if(adjusted.excluded.length)qualityWarnings.push("Corporate-action sessions without adjustment factors excluded from ranking baseline: "+adjusted.excluded.join(", "));
+  const averageDailyMove=completed.length&&dailyScaleFactor?completed.reduce((total,b)=>total+b.high-b.low,0)/completed.length*dailyScaleFactor/adjustmentAnchor:null;
+  return {symbol,name,sector,previousClose,averageDailyMove,baselineSessions:completed.length,baselineMethod:averageDailyMove?'mean completed daily high-low over preceding 50 calendar days':null,dailyScaleFactor,qualityWarnings,normalizationVersion:3,calendarSession:exchangeSession(date),dailyAdjustment:adjusted.adjusted?'provider adjusted-close factors':'provider OHLC; action sessions without factors excluded',eventRisk:false,bars,source:'yahoo',yahooSymbol:meta.symbol||symbol+'.NS',currency:meta.currency||'INR',sessionDate:date,providerTimestamp:meta.regularMarketTime?meta.regularMarketTime*1000:null,fetchedAt:now,previousCloseSource:minutePrevious?'previous completed minute session':metaPrevious||metaFromChange?'Yahoo metadata':history.at(-1)&&dailyScaleFactor?'scale-aligned daily close':'session-open fallback'};
 }
-export function regularMarketHours(now=Date.now()){
-  const d=new Date(now+IST_OFFSET),weekday=d.getUTCDay(),minute=d.getUTCHours()*60+d.getUTCMinutes();
-  return weekday!==0&&weekday!==6&&minute>=555&&minute<930;
-}
+export function regularMarketHours(now=Date.now()){return marketSession(now).marketHours;}

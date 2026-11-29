@@ -23,9 +23,11 @@ The distribution shows bullish/bearish participation and the qualifying picks. S
 
 The direction and average can disagree: one large move can outweigh several smaller moves. Both are shown so that a sector's headline return does not hide weak participation.
 
-Sectors sort strongest to weakest by average return. The compact report shows the strongest three and weakest three; expand it for all sectors and their stocks. Missing sector metadata stays in **UNCLASSIFIED**, rather than removing that stock from the scan.
+Sectors default to strongest-to-weakest average return. Choose **Normalized strength** to compare moves relative to each stock’s daily range; UP/DOWN remains majority-based. The compact report shows the strongest three and weakest three; expand it for all sectors and their stocks. Missing sector metadata stays in **UNCLASSIFIED**, rather than removing that stock from the scan.
 
 ## Terminal: from universe to shortlist
+
+Rank arrows show places gained/lost since the previous observed minute, and a new top-ten entrant receives a brief highlight. No marker is invented for the first snapshot.
 
 The terminal brings together the market pulse, directional paths, ranked profile cards and qualifying setup cards. It supports up to 20 contenders and three qualifying picks per side, with a limit of two picks per sector. Fewer cards can appear when fewer setups qualify.
 

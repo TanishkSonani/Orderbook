@@ -73,3 +73,11 @@ Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some p
 ![Responsive full stock details](mobile-stock-details-light.png)
 
 [Back to Orderbook](../../README.md)
+
+## Home setup previews
+
+Desktop hover and phone tap open a chart with two-column setup statistics on the current page.
+
+![Desktop Home preview](home-preview-desktop.png)
+
+<img src="home-preview-mobile.png" alt="Phone Home setup preview" width="320">

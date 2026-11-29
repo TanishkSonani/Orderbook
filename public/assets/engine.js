@@ -39,6 +39,16 @@ export function completedStructureBars(bars){
   const lastMinuteEnd=bars.at(-1).time+60000;
   return aggregateBars(bars,5).filter(b=>b.time+5*60000<=lastMinuteEnd);
 }
+export function setupLevels(bars,zone){
+ if(!zone)return {zoneLevel:null,stop:null,target1:null,target2:null,rr:0};
+ const confirmed=zone.confirmedTime??(zone.formedTime??zone.time)+300000;
+ const known=bars.filter(b=>b.time+60000<=confirmed),structure=completedStructureBars(known);
+ const atr=calculateATR(structure)||calculateATR(known)||Math.max(zone.high-zone.low,.01);
+ const bull=zone.direction==='bullish',zoneLevel=bull?zone.high:zone.low,stop=bull?zone.low-atr*.15:zone.high+atr*.15,risk=Math.abs(zoneLevel-stop),extrema=known.slice(-70);
+ const extreme=extrema.length?(bull?Math.max(...extrema.map(b=>b.high)):Math.min(...extrema.map(b=>b.low))):zoneLevel;
+ const target1=bull?Math.max(extreme,zoneLevel+risk*2):Math.min(extreme,zoneLevel-risk*2),target2=target1+(bull?1:-1)*risk*1.5;
+ return {zoneLevel,stop,target1,target2,rr:risk?Math.abs(target2-zoneLevel)/risk:0};
+}
 function pivotLevels(bars){
   const levels=[];
   for(let i=2;i<bars.length-2;i++){
@@ -50,7 +60,7 @@ function pivotLevels(bars){
 }
 export function analyzeStock(stock,end=Infinity){
   const bars=stock.bars.slice(0,end);
-  if(bars.length<2)return null;
+  if(!bars.length)return null;
   const first=bars[0],last=bars.at(-1), previousClose=stock.previousClose||first.open;
   const change=(last.close/previousClose-1)*100;
   const net=last.close-first.open;
@@ -73,16 +83,7 @@ export function analyzeStock(stock,end=Infinity){
   const structureBars=completedStructureBars(bars);
   const zones=findOrderBlocks(structureBars);
   const zone=zones.filter(z=>z.direction===direction&&z.active).at(-1)||null;
-  const zoneLevel=zone?(direction==='bullish'?zone.high:zone.low):null;
-  const structureATR=calculateATR(structureBars)||atr;
-  const stop=zone?(direction==='bullish'?zone.low-structureATR*.15:zone.high+structureATR*.15):null;
-  const risk=zone?Math.abs(zoneLevel-stop):null;
-  const extrema=bars.slice(-70);
-  const resistance=Math.max(...extrema.map(b=>b.high));
-  const support=Math.min(...extrema.map(b=>b.low));
-  const target1=zone?direction==='bullish'?Math.max(resistance,zoneLevel+risk*2):Math.min(support,zoneLevel-risk*2):null;
-  const target2=zone?direction==='bullish'?target1+risk*1.5:target1-risk*1.5:null;
-  const rr=zone&&risk>0?Math.abs(target2-zoneLevel)/risk:0;
+  const {zoneLevel,stop,target1,target2,rr}=setupLevels(bars,zone);
   const pivots=pivotLevels(structureBars);
   if(zone){pivots.push({price:first.open,time:first.time,type:direction==='bullish'?'support':'resistance'});if(direction==='bullish'&&previousClose<first.open||direction==='bearish'&&previousClose>first.open)pivots.push({price:previousClose,time:first.time,type:direction==='bullish'?'support':'resistance'});}
   const ladder=pivots.filter(l=>zone&&(direction==='bullish'?l.type==='support'&&l.price<stop:l.type==='resistance'&&l.price>stop)).sort((a,b)=>direction==='bullish'?b.price-a.price:a.price-b.price).filter((l,i,a)=>i===0||Math.abs(l.price-a[i-1].price)>atr*.2).slice(0,3).map((l,i)=>({...l,label:(direction==='bullish'?'S':'R')+(i+2)}));

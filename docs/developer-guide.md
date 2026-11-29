@@ -26,6 +26,9 @@ The Node server fetches/caches market data. Ranking, order blocks, sectors, jour
 | `server.mjs` | Loopback HTTP server, static files, health and Yahoo routes. |
 | `server/fno-universe.mjs` | Exchange membership parsing, validation, refresh and last-good manifest. |
 | `server/data/fno-universe.json` | Verified membership snapshot; metadata, not cached stock prices. |
+| `server/corporate-actions.mjs` | Provider adjustment factors, action-session exclusions and split-safe previous close. |
+| `public/assets/exchange-calendar.js` | Shared NSE session/calendar rules and source references. |
+| `public/assets/rank-movement.js` | Session-scoped minute rank comparison and entry timing. |
 | `server/yahoo.mjs` | Provider calls, candle normalization, session/baseline validation. |
 | `server/market-service.mjs` | Paced refreshes, cache persistence, session isolation and coverage. |
 | `server/market-content.mjs` | Stable market-content identity; polling timestamps alone do not invalidate charts. |
@@ -56,6 +59,8 @@ The HTTP server accepts GET/HEAD, serves frontend modules directly and binds to 
 Important response concepts:
 
 - `revision` changes for economically relevant candle/baseline/membership changes, rather than every provider poll.
+- `session` exposes calendar classification, opening/closing windows and verification status.
+- `freshness` exposes per-candle age, fresh counts and timestamp synchronization independently of membership coverage.
 - `latestFetchedAt` exposes fresh polling activity independently of the data revision.
 - `coverage` contains `eligible`, `available`, `missingSymbols`, `percent` and `complete`.
 - `universe` identifies the exchange source, verification time, stale/error state and unclassified members.

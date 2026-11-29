@@ -18,7 +18,7 @@
     if (light === TH.light) return;
     TH.light = light;
     // the terminal repaints on resize (its own debounced handler): the new colours apply on that pass
-    if (redraw) window.dispatchEvent(new Event('resize'));
+    if (redraw) window.dispatchEvent(new Event('orderbook-theme-change'));
   }
   set(resolve(), false);
   window.addEventListener('message', function (e) {

@@ -1,3 +1,5 @@
+import {exchangeSession} from './exchange-calendar.js';
+import {createRankTracker,rankMovementText} from './rank-movement.js';
 import {sortStocks} from './stock-order.js';
 import {netTradePnL} from './journal-analytics.js';
 import {createWorkspace} from './workspace.js';
@@ -32,15 +34,16 @@ let journal=Array.isArray(storedJournal)?storedJournal.filter(t=>t&&typeof t.id=
 let market=[],snapshot=[],source='yahoo',sourceName='Yahoo Finance',end=Infinity,view='terminal',query='',sector='all',direction='all',sort='score',selected=null,timeframe=5,replay=null,toastTimer=null,pendingDelete=null;
 let terminalRevision=0,lastTerminalKey=null;
 let stockChart=null,resizeTimer=null,yahooStatus=null,yahooRevision=-1,yahooTimer=null,yahooGeneration=0,yahooError='',yahooLastRead=0;
+const rankTracker=createRankTracker();
 let workspace;
 const headings={home:['Home','Your market, your process.'],feedback:['Feedback','Record an issue or idea.'],settings:['Settings','Make this workspace yours.'],terminal:['Market X-Ray','Read the market. Find the strength. Wait for the zone.'],orderblocks:['Order blocks','The strongest stocks, the clearest zones.'],liquidity:['Liquidity board','See where volume is concentrated.'],watchlist:['Your watchlist','Less noise. More focus. Your shortlist in one place.'],journal:['Trading journal','Record the setup. Review the process.']};
 
 function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function save(key,value){try{localStorage.setItem('orderbook.'+key,JSON.stringify(value));return true;}catch{toast('Browser storage is unavailable. Changes will only last for this session.');return false;}}
-function setTheme(theme){document.documentElement.dataset.theme=theme;$('source-terminal')?.contentWindow?.postMessage({t:'ob-theme',theme},location.origin);save('theme',theme);const label=theme==='dark'?'Light mode':'Dark mode';$('theme-button').innerHTML=icon(theme==='dark'?'sun':'moon')+`<span>${label}</span>`;$('theme-button').setAttribute('aria-label',`Switch to ${theme==='dark'?'light':'dark'} theme`);$('theme-button').title=label;$('detail-theme').textContent=label;workspace?.render(view);$('theme-button').setAttribute('aria-pressed',String(theme==='light'));document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#f3f5f8':'#080b10';drawVisibleCharts();}
+function setTheme(theme){document.documentElement.dataset.theme=theme;$('source-terminal')?.contentWindow?.postMessage({t:'ob-theme',theme},location.origin);save('theme',theme);const label=theme==='dark'?'Light mode':'Dark mode';$('theme-button').innerHTML=icon(theme==='dark'?'sun':'moon')+`<span>${label}</span>`;$('theme-button').setAttribute('aria-label',`Switch to ${theme==='dark'?'light':'dark'} theme`);$('theme-button').title=label;$('detail-theme').textContent=label;workspace?.themeChanged();$('theme-button').setAttribute('aria-pressed',String(theme==='light'));document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#f3f5f8':'#080b10';drawVisibleCharts();}
 function starButton(symbol){const yes=watches.has(symbol);return `<button class="icon-button ${yes?'starred':''}" data-star="${escape(symbol)}" aria-label="${yes?'Remove '+escape(symbol)+' from':'Add '+escape(symbol)+' to'} watchlist" aria-pressed="${yes}">${icon('star')}</button>`;}
 function empty(title,description,action=''){return `<div class="empty-state"><h3>${title}</h3><p>${description}</p>${action}</div>`;}
-function recalculate(){snapshot=rankStocks(market,source==='sample'?end:Infinity);terminalRevision++;}
+function recalculate(){snapshot=rankTracker.update(rankStocks(market,source==='sample'?end:Infinity));for(const s of snapshot)s.calendarSession??=exchangeSession(s.sessionDate||new Date(s.bars[0].time+19800000).toISOString().slice(0,10));terminalRevision++;}
 function filtered(){return snapshot.filter(s=>(!query||s.symbol.toLowerCase().includes(query)||s.name.toLowerCase().includes(query))&&(sector==='all'||s.sector===sector)&&(direction==='all'||s.direction===direction));}
 function initSectors(){const current=sector;const sectors=[...new Set(market.map(s=>s.sector))].sort();$('sector-filter').innerHTML='<option value="all">All sectors</option>'+sectors.map(s=>`<option value="${escape(s)}">${escape(s)}</option>`).join('');sector=sectors.includes(current)?current:'all';$('sector-filter').value=sector;}
 function haltYahoo(){clearTimeout(yahooTimer);yahooGeneration++;}
@@ -49,6 +52,8 @@ function renderYahooStatus(){
   const status=yahooStatus,available=status?.available??market.length;
   let message=yahooError||(status?.refreshing?`Loading Yahoo candles · ${available} stocks ready · ${status.completed}/${status.total} checked`:market.length?`${market.length} stocks loaded from Yahoo Finance. ${status?.marketHours?'Refreshing snapshots automatically.':'Showing the latest available trading session.'}`:'Waiting for Yahoo Finance data…');
   if(status&&!status.refreshing&&!market.length)message=yahooError||'Yahoo data is unavailable. Try refresh, import a file, or explicitly choose the sample session.';
+  if(status?.session)message+=' · '+status.session.label;
+  if(status?.marketHours&&status?.freshness){const f=status.freshness;message+=` · ${f.fresh}/${f.loaded} candles within 2 min${f.synchronized?'':' · mixed timestamps'}`;}
   if(status?.cooldownUntil>Date.now())message+=' Yahoo rate limit reached; refresh is paused for two minutes.';
   if(status?.coverage){const c=status.coverage;message+=` · F&O coverage ${c.available}/${c.eligible} (${c.percent}%)${c.complete?' · complete':' · PARTIAL'}`;if(status.universe?.stale)message+=' · F&O list needs revalidation';}
   const cachedFailures=market.filter(s=>s.refreshError).length;if(cachedFailures)message+=` ${cachedFailures} stocks retain their last fetched candles after a refresh failure.`;
@@ -61,7 +66,7 @@ function renderYahooStatus(){
   $('yahoo-updated').textContent=fetched?'Fetched '+timeLabel(fetched)+' IST':'No data loaded';
 }
 async function connectYahoo(){
-  const keepMarket=source==='yahoo';haltYahoo();stopReplay();source='yahoo';sourceName='Yahoo Finance';if(!keepMarket){market=[];snapshot=[];}selected=null;yahooRevision=-1;yahooError='';yahooLastRead=0;
+  const keepMarket=source==='yahoo';haltYahoo();stopReplay();if(!keepMarket)rankTracker.reset();source='yahoo';sourceName='Yahoo Finance';if(!keepMarket){market=[];snapshot=[];}selected=null;yahooRevision=-1;yahooError='';yahooLastRead=0;
   if($('stock-dialog').open)$('stock-dialog').close();if($('import-dialog').open)$('import-dialog').close();
   const generation=yahooGeneration;render();
   // Paint the saved session before starting any network-dependent refresh.
@@ -79,14 +84,14 @@ async function pollYahoo(generation){
     const response=await fetch('/api/yahoo/status');if(!response.ok)throw new Error('The local data service is not responding. Start OrderBook with start.cmd.');
     let status=await response.json();if(source!=='yahoo'||generation!==yahooGeneration)return;
     if(!status.refreshing&&status.marketHours&&Date.now()>=status.nextRefreshAt){const refresh=await fetch('/api/yahoo/refresh');if(refresh.ok)status=await refresh.json();}
-    yahooStatus=status;yahooError='';
+    yahooStatus=status;yahooError='';$('session-market').textContent=status.session?.label||(status.marketHours?'Latest available candles':'Last session');workspace?.sessionChanged();$('source-terminal')?.contentWindow?.postMessage({type:'orderbook-status',status:{marketHours:status.marketHours,session:status.session}},location.origin);
     if(status.revision!==yahooRevision&&(!market.length||!status.refreshing||Date.now()-yahooLastRead>1800)){
       const response=await fetch('/api/yahoo/market');if(!response.ok)throw new Error('Could not load Yahoo candles from the local service.');
       const data=await response.json();if(source!=='yahoo'||generation!==yahooGeneration)return;
       market=data.stocks;yahooRevision=data.revision;yahooLastRead=Date.now();recalculate();initSectors();render();
     }else renderYahooStatus();
   }catch(error){if(source!=='yahoo'||generation!==yahooGeneration)return;yahooError=error.message;renderYahooStatus();}
-  if(source==='yahoo'&&generation===yahooGeneration)yahooTimer=setTimeout(()=>pollYahoo(generation),yahooStatus?.refreshing?1300:15000);
+  if(source==='yahoo'&&generation===yahooGeneration)yahooTimer=setTimeout(()=>pollYahoo(generation),yahooStatus?.refreshing?1300:3000);
 }
 function renderOverview(){
   const bullish=snapshot.filter(s=>s.direction==='bullish'&&!s.choppy).length,bearish=snapshot.filter(s=>s.direction==='bearish'&&!s.choppy).length,choppy=snapshot.length-bullish-bearish;
@@ -95,7 +100,7 @@ function renderOverview(){
   $('session-date').textContent=last?new Date(last).toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric'}):'Connecting to Yahoo…';
   $('session-time').textContent=last?timeLabel(last)+' IST':'—';
   $('source-badge').textContent=source==='sample'?'SAMPLE DATA':source==='yahoo'?'YAHOO FINANCE':'IMPORTED DATA';$('source-badge').classList.toggle('imported',source!=='sample');
-  $('session-market').textContent=source==='sample'?'Synthetic session · not live':source==='yahoo'?(yahooStatus?.marketHours?'Latest available candles':'Last session · outside regular hours'):sourceName;
+  $('session-market').textContent=source==='sample'?'Synthetic session · not live':source==='yahoo'?(yahooStatus?.session?.label||(yahooStatus?.marketHours?'Latest available candles':'Last session · outside regular hours')):sourceName;
   $('data-footnote').textContent=source==='sample'?'Synthetic OHLCV data.':source==='yahoo'?'Yahoo Finance · latest available OHLCV · estimated analytics':'Imported OHLCV snapshot.';
   $('replay-controls').hidden=source!=='sample';if(source==='sample')$('replay-slider').value=end;
   $('yahoo-controls').hidden=source!=='yahoo';
@@ -106,7 +111,7 @@ function setupCard(s){return `<article class="setup-card ${s.direction}" data-sy
 function renderOrderblocks(){
   const list=filtered(),sorted=sortStocks(list,sort),picks=sorted.filter(s=>s.pick);
   $('pick-cards').innerHTML=picks.length?picks.map(setupCard).join(''):empty('No qualifying picks','There are no active top-pick setups for the current filters.');
-  $('stock-table-body').innerHTML=sorted.map(s=>`<tr data-symbol="${escape(s.symbol)}" tabindex="0" aria-label="Open ${escape(s.symbol)} chart"><td class="muted">${s.rank?String(s.rank).padStart(2,'0'):'—'}</td><td><div class="table-symbol"><span class="stock-avatar">${escape(s.symbol.slice(0,2))}</span><div class="table-stock">${escape(s.symbol)}${s.eventRisk?'<span class="event-flag">EVENT</span>':''}<small>${escape(s.sector)}</small></div></div></td><td>₹${price(s.price)}</td><td class="${s.direction}">${percent(s.change)}</td><td class="${s.direction}"><div class="score-bar"><b>${s.score}</b><span><i style="width:${s.score}%"></i></span></div></td><td>${s.zone?price(s.zone.low)+'–'+price(s.zone.high):'<span class="muted">No active zone</span>'}</td><td>${price(s.vwap)}</td><td>${s.rr?'1:'+fmt(s.rr,1):'—'}</td><td><div class="table-chart">${sparkline(s)}</div></td><td>${starButton(s.symbol)}</td></tr>`).join('');
+  $('stock-table-body').innerHTML=sorted.map(s=>`<tr data-symbol="${escape(s.symbol)}" tabindex="0" aria-label="Open ${escape(s.symbol)} chart"><td class="muted">${s.rank?String(s.rank).padStart(2,'0'):'—'} <small class="rank-movement ${s.enteredTopTen?'rank-new':''}" title="Movement since the previous minute snapshot">${rankMovementText(s)}</small></td><td><div class="table-symbol"><span class="stock-avatar">${escape(s.symbol.slice(0,2))}</span><div class="table-stock">${escape(s.symbol)}${s.eventRisk?'<span class="event-flag">EVENT</span>':''}<small>${escape(s.sector)}</small></div></div></td><td>₹${price(s.price)}</td><td class="${s.direction}">${percent(s.change)}</td><td class="${s.direction}"><div class="score-bar"><b>${s.score}</b><span><i style="width:${s.score}%"></i></span></div></td><td>${s.zone?price(s.zone.low)+'–'+price(s.zone.high):'<span class="muted">No active zone</span>'}</td><td>${price(s.vwap)}</td><td>${s.rr?'1:'+fmt(s.rr,1):'—'}</td><td><div class="table-chart">${sparkline(s)}</div></td><td>${starButton(s.symbol)}</td></tr>`).join('');
   $('table-empty').hidden=!!list.length;$('table-empty').innerHTML='<h3>No stocks match</h3><p>Try a different search, sector or direction.</p>';
 }
 function renderLiquidity(){const list=filtered().sort((a,b)=>b.volume-a.volume);$('liquidity-grid').innerHTML=list.length?list.map(s=>`<article class="liquidity-card ${s.direction}" data-symbol="${escape(s.symbol)}" role="button" tabindex="0" aria-label="Open ${escape(s.symbol)} chart"><header><h3>${escape(s.symbol)}</h3><span>${percent(s.change)}</span></header><div class="liquidity-profile"><canvas data-profile="${escape(s.symbol)}" aria-label="Estimated volume profile for ${escape(s.symbol)}"></canvas><span class="last-price">₹${price(s.price)}</span></div><footer><span>VOL ${short(s.volume)}</span><span>${s.zone?'ACTIVE ZONE':'NO ACTIVE ZONE'}</span></footer></article>`).join(''):empty('No stocks match','Change your filters to see volume profiles.');}
@@ -126,7 +131,7 @@ function drawVisibleCharts(){
     if($('stock-dialog').open)drawDetailChart();
   });
 }
-function syncSourceTerminal(force=false){const frame=$('source-terminal'),key=source+'-'+terminalRevision;if(!frame?.contentWindow||(!force&&lastTerminalKey===key))return;lastTerminalKey=key;frame.contentWindow.postMessage({type:'orderbook-market',stocks:snapshot,status:yahooStatus,key},location.origin);}
+function syncSourceTerminal(force=false){const frame=$('source-terminal'),key=source+'-'+terminalRevision;if(!frame?.contentWindow||(!force&&lastTerminalKey===key))return;lastTerminalKey=key;frame.contentWindow.postMessage({type:'orderbook-market',stocks:snapshot,status:source==='yahoo'?yahooStatus:null,key},location.origin);}
 window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('source-terminal')?.contentWindow)return;if(event.data?.type==='orderbook-terminal-ready')syncSourceTerminal(true);if(event.data?.type==='orderbook-open-stock'&&typeof event.data.symbol==='string')openStock(event.data.symbol);});
 function render(){workspace?.render(view);syncSourceTerminal();requestAnimationFrame(resizeTerminal);renderOverview();if(view==='orderblocks')renderOrderblocks();if(view==='liquidity')renderLiquidity();if(view==='watchlist')renderWatchlist();if(view==='journal')renderJournal();$('watch-count').textContent=watches.size;drawVisibleCharts();if($('stock-dialog').open)renderStock(false);}
 function navigate(next){view=headings[next]?next:'terminal';document.body.dataset.view=view;for(const node of document.querySelectorAll('.main-nav [data-view]')){node.classList.toggle('active',node.dataset.view===view);if(node.dataset.view===view)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');}for(const key of Object.keys(headings))$(key+'-view').hidden=key!==view;$('view-heading').textContent=headings[view][0];$('view-description').textContent=headings[view][1];$('direction-filter').hidden=view==='journal';$('stock-search').disabled=view==='journal';$('sector-filter').disabled=view==='journal';document.title=headings[view][0]+' · OrderBook';render();}
@@ -227,5 +232,5 @@ $('detail-expand').onclick=()=>{$('stock-dialog').classList.toggle('detail-expan
 new ResizeObserver(()=>requestAnimationFrame(resizeTerminal)).observe($('session-date').closest('.session-bar'));
 new ResizeObserver(()=>requestAnimationFrame(resizeTerminal)).observe($('data-status'));
 window.addEventListener('resize',resizeTerminal);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('terminal-focused')){$('terminal-focus').click();}});
-workspace=createWorkspace({getState:()=>({snapshot,journal,watches,source,status:yahooStatus}),actions:{render,openStock,toggleWatch,newTrade,editTrade:trade=>newTrade(trade),navigate,setTheme,toast,save,read,download,replaceJournal:next=>{journal=next;save('journal',journal);render();}}});
+workspace=createWorkspace({getState:()=>({snapshot,journal,watches,source,status:source==='yahoo'?yahooStatus:null}),actions:{render,openStock,toggleWatch,newTrade,editTrade:trade=>newTrade(trade),navigate,setTheme,toast,save,read,download,replaceJournal:next=>{journal=next;save('journal',journal);render();}}});
 recalculate();initSectors();navigate(location.hash.slice(1)||'home');setTheme(read('theme','dark')==='light'?'light':'dark');connectYahoo();

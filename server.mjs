@@ -31,5 +31,7 @@ const server = http.createServer(async(req,res)=>{
   }catch{res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('Not found');}
 });
 server.listen(port,'127.0.0.1',()=>console.log(`OrderBook is ready at http://localhost:${port}\nYahoo Finance data loads when you open the terminal. No broker token required. Press Ctrl+C to stop.`));
+const refreshTimer=setInterval(async()=>{await market.ready;if(market.status().marketHours&&!market.active&&Date.now()>=market.status().nextRefreshAt)market.refresh().catch(()=>{});},3000);refreshTimer.unref();
+server.on('close',()=>clearInterval(refreshTimer));
 server.on('error',e=>{console.error(e.code==='EADDRINUSE'?`Port ${port} is in use. Set PORT to another port and restart.`:e.message);process.exitCode=1;});
 for(const signal of ['SIGINT','SIGTERM']) process.on(signal,()=>server.close(()=>process.exit(0)));

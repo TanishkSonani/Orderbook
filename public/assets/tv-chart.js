@@ -42,6 +42,7 @@ class SetupPrimitive{
           ctx.strokeStyle=color;ctx.globalAlpha=current?.95:z.active?.55:.3;ctx.lineWidth=current?1.3:.8;ctx.strokeRect(x+.5,y1+.5,Math.max(2,endX-x),Math.max(2,y2-y1));
           const originEnd=this.x(z.time+300000);if(originEnd!=null){ctx.setLineDash([3,2]);ctx.globalAlpha=current?.9:.45;ctx.strokeRect(x,y1,Math.max(4,originEnd-x),Math.max(2,y2-y1));ctx.setLineDash([]);}
           ctx.setLineDash(current?[]:[3,4]);ctx.beginPath();ctx.moveTo(formedX,y1);ctx.lineTo(endX,y1);ctx.moveTo(formedX,y2);ctx.lineTo(endX,y2);ctx.stroke();ctx.setLineDash([]);
+          if(!current){ctx.strokeStyle=color;ctx.globalAlpha=.32;ctx.setLineDash([2,3]);for(const price of [z.levels.stop,z.levels.target1,z.levels.target2]){const y=this.series.priceToCoordinate(price);if(y!=null){ctx.beginPath();ctx.moveTo(formedX,y);ctx.lineTo(endX,y);ctx.stroke();}}ctx.setLineDash([]);}
           if(current){const gradient=ctx.createLinearGradient(0,y2,0,height);gradient.addColorStop(0,(stock.direction==='bullish'?'rgba(0,223,152,0.10)':'rgba(255,69,106,0.07)'));gradient.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=gradient;ctx.globalAlpha=1;ctx.fillRect(x,y2,Math.max(2,right-x),height-y2);}
         }
       }
