@@ -2073,7 +2073,7 @@ function buildChart(parent, s, cw, ch, opt) {
   opt.legendW = Math.min(g.nowX - 8 - g.x0, (8 + `OI +00.0% · Δ ${lakh(s.delta)}`.length * 0.6 * 9.5 * T));
   if(C.hist){g.labs=obPlaceLabels(s,g,opt);if(opt.mids)obPlaceMids(s,g,opt);const tagY=y(L.obHi),tagH=Math.max(12,y(L.obLo)-tagY),tagX=g.xl(C.kB+2);g.labs=window.OrderbookUI.layoutLabels(g.labs.map(l=>({...l,priority:l.k==='E'?0:l.k==='SL'?1:l.k==='M'?4:2})),{width:cw,height:g.yB,padding:3,gap:3,obstacles:[{x:g.nowX-8,y:y(s.l)-8,w:16,h:16},{x:tagX,y:tagY,w:24,h:Math.min(18,tagH)}]});}   // popups: the levels in between too
   const { cv, ctx } = localCanvas(box, cw, ch, opt.k, ''); drawChartCanvas(ctx, s, g, opt);
-  cv.className = 'cc';
+  cv.className = 'cc';cv._themeDraw=()=>drawChartCanvas(ctx,s,g,opt);
   // active OB: sits on the base candle, extends right through NOW to the chart edge
   const xa = Math.round(g.xl(C.kB) + (g.pitch - Math.min(g.pitch - 0.5, Math.max(3, g.pitch * 0.78))) / 2) - 2;
   const obT = y(L.obHi), obH = Math.max(3, y(L.obLo) - obT);
@@ -2305,7 +2305,7 @@ function buildTicket(M, TK, parent, mode) {
   if (stack) { const bl = d.querySelector('.plan, .lvlstrip'); h = stripTop + bl.offsetHeight + 14; TK.h = h; d.style.height = h + 'px'; }
   // depth rail
   const { cv: rc, ctx: rx } = localCanvas(d, 20, h, kk, 'rail'); css(rc, { position: 'absolute', left: 3, top: 0 });
-  drawRail(rx, s, 20, h, chart.g, chartY, chartY + chartH);
+  drawRail(rx, s, 20, h, chart.g, chartY, chartY + chartH);rc._themeDraw=()=>{rx.clearRect(0,0,20,h);drawRail(rx,s,20,h,chart.g,chartY,chartY+chartH);};
   el('div', 'railsep', d);
   return d;
 }
@@ -5253,6 +5253,19 @@ function renderStage() {
   if (typeof afterRender === 'function') afterRender();
   obFindRestore(obKeep);   // the field placed over the new stage, the pin and the list back (terminal_find.js)
 }
+// Palette changes preserve geometry and fitted text. Rebuilding every card ran
+// hundreds of layout measurements even though no dimensions had changed.
+function repaintStageTheme(){
+  buildCrest(M,G,$('#crest'));
+  const pw=$('#plumeWrap');pw.innerHTML='';pw._lens=null;
+  drawAxis(M,G,pw);drawPlume(M,G,pw);drawWalls(M,G,pw);
+  const lw=$('#ladderWrap');lw.innerHTML='';lw._lens=null;
+  drawLadder(M,G,lw);drawLens(M,G,lw,null);drawSpine(M,G,lw);
+  for(const tile of G.tiles)if(tile.ctx)drawTileCanvas(tile,1e9);
+  for(const canvas of $('#tickets').querySelectorAll('canvas'))canvas._themeDraw?.();
+  buildFx();obPulseDraw(1);
+  const brush=FX.pinned||FX.hover;if(brush)applyBrush(brush);
+}
 function boot() {
   if (OB_PEEK) { obPeekBoot(); return; }
   try {
@@ -5273,7 +5286,7 @@ function boot() {
   };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!started) go(); else lateFonts(); });
   setTimeout(go, 800);
-  window.addEventListener('orderbook-theme-change', () => { ATOMIC_THEME=true;try{if(started)rerender(true);else go();}finally{ATOMIC_THEME=false;} });
+  window.addEventListener('orderbook-theme-change', () => { ATOMIC_THEME=true;try{if(started&&!S.stacked&&G&&!FX.show)repaintStageTheme();else if(started)rerender(true);else go();}finally{ATOMIC_THEME=false;} });
   let to = null; window.addEventListener('resize', () => { clearTimeout(to); to = setTimeout(() => { if (started) rerender(true); else go(); }, 120); });
 }
 let LATE_FONTS = false;

@@ -17,9 +17,10 @@
     root.setAttribute('data-theme', light ? 'light' : 'dark');
     if (light === TH.light) return;
     TH.light = light;
-    // the terminal repaints on resize (its own debounced handler): the new colours apply on that pass
-    if (redraw) window.dispatchEvent(new Event('orderbook-theme-change'));
+    // Same-origin parent calls this synchronously, before committing its palette.
+    if (redraw) { window.dispatchEvent(new Event('orderbook-theme-change')); window.dispatchEvent(new Event('orderbook-theme-painted')); }
   }
+  window.OrderbookTheme={set:function(theme){if(theme==='light'||theme==='dark')set(theme,true);}};
   set(resolve(), false);
   window.addEventListener('message', function (e) {
     if (e.origin === location.origin && e.data && e.data.t === 'ob-theme' && (e.data.theme === 'light' || e.data.theme === 'dark')) set(e.data.theme, true);

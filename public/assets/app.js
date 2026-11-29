@@ -40,7 +40,16 @@ const headings={home:['Home','Your market, your process.'],feedback:['Feedback',
 
 function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function save(key,value){try{localStorage.setItem('orderbook.'+key,JSON.stringify(value));return true;}catch{toast('Browser storage is unavailable. Changes will only last for this session.');return false;}}
-function setTheme(theme){document.documentElement.dataset.theme=theme;$('source-terminal')?.contentWindow?.postMessage({t:'ob-theme',theme},location.origin);save('theme',theme);const label=theme==='dark'?'Light mode':'Dark mode';$('theme-button').innerHTML=icon(theme==='dark'?'sun':'moon')+`<span>${label}</span>`;$('theme-button').setAttribute('aria-label',`Switch to ${theme==='dark'?'light':'dark'} theme`);$('theme-button').title=label;$('detail-theme').textContent=label;workspace?.themeChanged();$('theme-button').setAttribute('aria-pressed',String(theme==='light'));document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#f3f5f8':'#080b10';drawVisibleCharts();}
+let themeTransition=null,themeInitialized=false;
+function setTheme(theme){
+  if(!themeInitialized){themeInitialized=true;applyTheme(theme);return;}
+  if(document.documentElement.dataset.theme===theme)return;
+  const change=()=>applyTheme(theme);
+  if(workspace&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    themeTransition?.skipTransition();themeTransition=document.startViewTransition(change);themeTransition.ready.catch(()=>{});themeTransition.finished.catch(()=>{});
+  }else applyTheme(theme);
+}
+function applyTheme(theme){const frame=$('source-terminal')?.contentWindow;if(frame?.OrderbookTheme)frame.OrderbookTheme.set(theme);else frame?.postMessage({t:'ob-theme',theme},location.origin);document.documentElement.dataset.theme=theme;save('theme',theme);const label=theme==='dark'?'Light mode':'Dark mode';$('theme-button').innerHTML=icon(theme==='dark'?'sun':'moon')+`<span>${label}</span>`;$('theme-button').setAttribute('aria-label',`Switch to ${theme==='dark'?'light':'dark'} theme`);$('theme-button').title=label;$('detail-theme').textContent=label;workspace?.themeChanged();$('theme-button').setAttribute('aria-pressed',String(theme==='light'));document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#f3f5f8':'#080b10';drawVisibleCharts(true);}
 function starButton(symbol){const yes=watches.has(symbol);return `<button class="icon-button ${yes?'starred':''}" data-star="${escape(symbol)}" aria-label="${yes?'Remove '+escape(symbol)+' from':'Add '+escape(symbol)+' to'} watchlist" aria-pressed="${yes}">${icon('star')}</button>`;}
 function empty(title,description,action=''){return `<div class="empty-state"><h3>${title}</h3><p>${description}</p>${action}</div>`;}
 function recalculate(){snapshot=rankTracker.update(rankStocks(market,source==='sample'?end:Infinity));for(const s of snapshot)s.calendarSession??=exchangeSession(s.sessionDate||new Date(s.bars[0].time+19800000).toISOString().slice(0,10));terminalRevision++;}
@@ -124,12 +133,12 @@ function renderJournal(){
   $('journal-table').innerHTML=(workspace?.journalRows()??[...journal].sort((a,b)=>b.from.localeCompare(a.from))).map(t=>{const pnl=netTradePnL(t);return `<tr><td>${escape(t.from)}<br><span class="muted">${escape(t.to||'Open')}</span></td><td>${escape(t.symbol)}</td><td><span class="direction-badge ${t.side==='short'?'bearish':''}">${escape(t.side.toUpperCase())}</span></td><td>${price(t.entry)}</td><td>${t.exit==null||t.exit===''?'—':price(t.exit)}</td><td>${fmt(t.quantity,0)}</td><td class="${pnl==null?'muted':pnl>=0?'positive':'negative'}">${pnl==null?'Open':(pnl>=0?'+':'−')+'₹'+fmt(Math.abs(pnl))}</td><td class="journal-note">${escape(t.setup)}<small title="${escape(t.notes)}">${escape(t.notes)}</small></td><td><div class="journal-actions"><button class="text-button" data-view-trade="${escape(t.id)}">View</button><button class="icon-button" data-edit="${escape(t.id)}" aria-label="Edit ${escape(t.symbol)} trade">${icon('edit')}</button><button class="icon-button" data-delete="${escape(t.id)}" aria-label="Delete ${escape(t.symbol)} trade">${icon('trash')}</button></div></td></tr>`;}).join('');
   $('journal-empty').hidden=!!journal.length;workspace?.renderJournalAnalytics();$('journal-empty').innerHTML='<h3>Every trade tells a story.</h3><p>Log your first setup to start tracking your process and results.</p><button class="button primary" data-new-trade>Log your first trade</button>';
 }
-function drawVisibleCharts(){
-  requestAnimationFrame(()=>{
+function drawVisibleCharts(synchronous=false){
+  const draw=()=>{
     drawBreadth($('breadth-chart'),snapshot);
     for(const c of document.querySelectorAll('canvas[data-profile]')){if(!c.getBoundingClientRect().width||!c.getBoundingClientRect().height)continue;const s=snapshot.find(s=>s.symbol===c.dataset.profile);if(s)drawProfile(c,s,{compact:c.dataset.compact==='true'});}
-    if($('stock-dialog').open)drawDetailChart();
-  });
+    if($('stock-dialog').open){drawDetailChart();if(synchronous)stockChart?.flush();}
+  };if(synchronous)draw();else requestAnimationFrame(draw);
 }
 function syncSourceTerminal(force=false){const frame=$('source-terminal'),key=source+'-'+terminalRevision;if(!frame?.contentWindow||(!force&&lastTerminalKey===key))return;lastTerminalKey=key;frame.contentWindow.postMessage({type:'orderbook-market',stocks:snapshot,status:source==='yahoo'?yahooStatus:null,key},location.origin);}
 window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('source-terminal')?.contentWindow)return;if(event.data?.type==='orderbook-terminal-ready')syncSourceTerminal(true);if(event.data?.type==='orderbook-open-stock'&&typeof event.data.symbol==='string')openStock(event.data.symbol);});
