@@ -1495,3 +1495,14 @@ body.stacked #obFind{display:none}
 :root #atmo,:root #lyBase,:root #lyLight,:root #lyHalves,:root #lyVig{transition:background-color .18s ease}@media(prefers-reduced-motion:reduce){:root #atmo,:root #lyBase,:root #lyLight,:root #lyHalves,:root #lyVig{transition:none}}
 
 .phquick-reveal{animation:ph-quick-reveal .28s ease-out both}@keyframes ph-quick-reveal{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.phquick-reveal{animation:none}}
+
+/* Below-screen phone sections retain space and build on visibility or station intent. */
+.phremaining{position:relative}.phremaining-loading{position:absolute;inset:0;overflow:hidden;pointer-events:none;padding:18px 0;box-sizing:border-box;background:var(--bg,#080b10)}
+.phloading-axis{height:65%;border:1px solid rgba(128,144,165,.16);border-radius:4px;background:repeating-linear-gradient(0deg,transparent 0 29px,rgba(128,144,165,.12) 29px 30px),repeating-linear-gradient(90deg,transparent 0 49px,rgba(128,144,165,.12) 49px 50px)}
+.phloading-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}.phloading-cards i{height:95px;background:rgba(128,144,165,.08);border:1px solid rgba(128,144,165,.14);border-radius:5px}
+.phremaining-loading::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(128,144,165,.09) 50%,transparent 70%);animation:phloading-sheen 1.5s linear infinite}
+.phremaining-loading.failed{pointer-events:auto}.phremaining-loading.failed::after{display:none}.phremaining-loading.failed button{font:inherit;padding:10px}
+@keyframes phloading-sheen{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.phremaining-loading::after{animation:none}}
+
+body.stacked #sourceNotice{position:static;margin:12px 18px 30px;font-size:9px;line-height:1.5}

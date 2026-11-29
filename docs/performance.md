@@ -5,8 +5,8 @@ Orderbook prioritizes useful market context and responsive controls. Faster anim
 ## What loads first
 
 1. The navigation and session status appear immediately. The terminal reserves its space with a graph-shaped skeleton: flow, ranking columns and hero cards, with no fabricated stock figures.
-2. Home shows real breadth and sectors from available candles while the worker ranks setups. Pending picks say **Ranking setups**, rather than presenting an unfinished scan as a final result.
-3. Opening the terminal loads its frame. The market pulse and flow paint before the ranked profiles and hero cards. The initial reveal is short; the longer introduction remains available through replay.
+2. Home shows real breadth and sectors from available candles while the worker ranks setups. Pending picks show three row-shaped placeholders per side until the full ranking is ready.
+3. Opening the terminal loads its frame. On desktop the market pulse and flow paint before the ranked profiles and hero cards. On phones, the real Market overview paints first; lower chart sections build on visibility or station/pick navigation. The initial reveal is short; the longer introduction remains available through replay.
 4. Native popup/detail chart code warms on pointer interaction intent, or loads when opened. A chart placeholder holds its space while it loads. Data-saving preferences disable speculative chart warming.
 5. Liquidity profiles draw near the viewport. Scrolling brings the next profiles into view without calculating every offscreen canvas at once.
 
@@ -71,10 +71,22 @@ Clean headless Edge 155, Lighthouse 13.4.1, cold HTTP cache, the same 218-stock 
 | Home, mobile | 43 | 81 | 2.90 s to 1.51 s | 0.9113 to 0.0002 |
 | Terminal, mobile | 26 | 46 | 11.75 s to 9.17 s | 0.2441 to 0.0012 |
 
-Accessibility, best practices and SEO scored 100 in all optimized runs. Phone-terminal total blocking time fell from 5,731 ms to 2,075 ms, but its 46 performance score and approximately 9.2-second simulated LCP remain below target. This is an outstanding mobile renderer/data-delivery optimization, not a solved green score.
+Accessibility, best practices and SEO scored 100 in all optimized runs. Phone-terminal total blocking time fell from 5,731 ms to 2,075 ms, but its 46 performance score and approximately 9.2-second simulated LCP remain below target. These were the remaining mobile renderer/data-delivery limits measured at 1.8.1; the next section records the 1.8.2 improvement.
 
 ### Remaining limits
 
 A first uncached full-universe scan still depends on Yahoo response times and rate limits. The browser still receives full candle histories; a compact board with per-stock history on demand remains a separate follow-up. The phone terminal creates many canvases and DOM cards; cooperative rendering improves responsiveness but does not remove all work. The first popup can incur its deferred module load. These changes do not provide exchange-live tick guarantees.
 
 Layout work follows [web.dev layout-shift guidance](https://web.dev/articles/optimize-cls/); script deferral and task work follow the [Lighthouse unused-JavaScript](https://developer.chrome.com/docs/lighthouse/performance/unused-javascript) and [total blocking time](https://developer.chrome.com/docs/lighthouse/performance/lighthouse-total-blocking-time) guidance.
+
+## Deferred phone charts and page skeletons (1.8.2)
+
+The phone terminal initially creates one visible market canvas, rather than constructing all 63 canvases before they are needed. The real full-universe model and all 218 rankings still finish before that view appears. A graph-shaped placeholder reserves the next section; natural scrolling, station navigation, pick navigation and detail jumps start the rest of the build. Generation cancellation covers theme/data changes and desktop/phone resizing. Once the rest is built, later updates keep the established full-page behavior and scroll anchor. Cards yield between work items. The source/data note is in normal phone flow instead of covering sector labels.
+
+All eight pages now have initial loading feedback: Home/Terminal use their market/graph shapes; order blocks use rows; Liquidity and Watchlist use cards; Journal uses summary/chart placeholders; Settings and Feedback use form shapes. The same chart skeleton appears in previews and stock detail. Local pages do not incur a fake minimum loading delay. Real content stays available during background refresh. Failure and empty states clear their skeletons; chart modules expose a retry action. Reduced-motion users get static placeholders.
+
+Using the same clean Edge/Lighthouse setup and simulated mobile throttling as the 1.8.1 follow-up (both with a five-second post-load wait), phone-terminal performance rose from 46 to 67. Simulated LCP fell from 9.17 s to 4.38 s and total blocking time from 2,075 ms to 588 ms. CLS stayed low at 0.0013. Repeated local optimized runs ranged from 65 to 69; these are observations, not a production guarantee. The final screenshot contains the real Market overview, with lower charts deliberately deferred, rather than an initial loading screen. Accessibility, best practices and SEO scored 100.
+
+The wider check scored Home 95 desktop / 87 mobile and Terminal 95 desktop. Home differences from the previous single-run audit are within local-run variation and are not attributed to the skeleton styling. Process-family CPU time, peak memory and interaction-stage Lighthouse scores were not measured; fewer initial canvases do not prove a reduction in every later interaction cost.
+
+Verification includes pending-provider navigation, first-paint skeletons on all six additional routes, local forms independent of Yahoo, 218 final ranking rows, natural phone scrolling, station navigation, six complete hero cards, theme changes while sections wait, desktop resizing during an unfinished phone build, navigation after cancellation, reduced-motion styling, unavailable data and failed/retried chart modules. Unit tests cover the loading-state boundaries. Mobile rendering and full-history delivery remain opportunities for further optimization; this release does not claim a green mobile performance score.

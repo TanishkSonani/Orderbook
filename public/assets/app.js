@@ -1,3 +1,4 @@
+import {marketPageState,setPageState} from './loading-ui.js';
 import {refreshOnConnect} from './refresh-policy.js';
 import {MARKET_MEDIA_TYPE,readMarketResponse} from './market-wire.js';
 import {createDetailNavigation,detailNavigationState} from './detail-navigation.js';
@@ -36,6 +37,7 @@ const storedWatch=read('watchlist',[]),storedJournal=read('journal',[]);
 let watches=new Set(Array.isArray(storedWatch)?storedWatch.filter(s=>typeof s==='string'):[]);
 let journal=Array.isArray(storedJournal)?storedJournal.filter(t=>t&&typeof t.id==='string'&&typeof t.symbol==='string'&&Number(t.quantity)>0&&Number(t.entry)>0):[];
 let market=[],marketOverview=[],snapshot=[],source='yahoo',sourceName='Yahoo Finance',end=Infinity,view='terminal',query='',sector='all',direction='all',sort='score',selected=null,timeframe=5,replay=null,toastTimer=null,pendingDelete=null;
+let yahooInitialLoading=true;
 let terminalRevision=0,lastTerminalKey=null,detailNavigation=null;
 let stockChart=null,resizeTimer=null,yahooStatus=null,yahooRevision=-1,yahooTimer=null,yahooGeneration=0,yahooError='',yahooLastRead=0;
 const marketAnalyzer=createMarketAnalyzer();marketAnalyzer.analyze([]).catch(()=>{});let analysisGeneration=0;
@@ -95,15 +97,15 @@ async function initialResponse(kind,url,options){const pending=window.orderbookP
 async function connectYahoo(){
   const keepMarket=source==='yahoo';haltYahoo();stopReplay();if(!keepMarket)rankTracker.reset();source='yahoo';sourceName='Yahoo Finance';if(!keepMarket){market=[];snapshot=[];}selected=null;yahooRevision=-1;yahooError='';yahooLastRead=0;
   if($('stock-dialog').open)$('stock-dialog').close();if($('import-dialog').open)$('import-dialog').close();
-  const generation=yahooGeneration;render();
+  const generation=yahooGeneration;yahooInitialLoading=true;render();
   initialResponse('overview','/api/yahoo/overview').then(response=>response.ok?response.json():null).then(data=>{if(!data?.stocks||generation!==yahooGeneration||source!=='yahoo'||market.length||snapshot.length)return;marketOverview=data.stocks;yahooStatus=data.status;if(view==='home')workspace?.render('home');renderYahooStatus();}).catch(()=>{});
   // Paint the saved session before starting any network-dependent refresh.
   try{
     const response=await initialResponse('market','/api/yahoo/market',{headers:{Accept:MARKET_MEDIA_TYPE}});if(!response.ok)throw new Error(response.status===404?'Restart OrderBook with start.cmd to enable the Yahoo data service.':'Could not load the saved Yahoo session.');
     const data=await readMarketResponse(response);if(generation!==yahooGeneration)return;
-    market=data.stocks;yahooRevision=data.revision;yahooStatus=data.status;yahooLastRead=Date.now();if(!await recalculate())return;initSectors();render();
-  }catch(error){if(generation!==yahooGeneration)return;yahooError=error.message;renderYahooStatus();}
-  if(refreshOnConnect(yahooStatus))try{const response=await fetch('/api/yahoo/refresh');if(!response.ok)throw new Error('The local Yahoo service is unavailable.');const status=await response.json();if(generation!==yahooGeneration)return;yahooStatus=status;}catch(error){if(generation!==yahooGeneration)return;yahooError=error.message;renderYahooStatus();}
+    market=data.stocks;yahooInitialLoading=!data.stocks.length&&!data.status?.finishedAt;yahooRevision=data.revision;yahooStatus=data.status;yahooLastRead=Date.now();if(!await recalculate())return;initSectors();render();
+  }catch(error){if(generation!==yahooGeneration)return;yahooInitialLoading=false;yahooError=error.message;render();}
+  if(refreshOnConnect(yahooStatus))try{const response=await fetch('/api/yahoo/refresh');if(!response.ok)throw new Error('The local Yahoo service is unavailable.');const status=await response.json();if(generation!==yahooGeneration)return;yahooStatus=status;}catch(error){if(generation!==yahooGeneration)return;yahooError=error.message;render();}
   await pollYahoo(generation);
 }
 async function pollYahoo(generation){
@@ -117,8 +119,8 @@ async function pollYahoo(generation){
       const response=await fetch('/api/yahoo/market',{headers:{Accept:MARKET_MEDIA_TYPE}});if(!response.ok)throw new Error('Could not load Yahoo candles from the local service.');
       const data=await readMarketResponse(response);if(source!=='yahoo'||generation!==yahooGeneration)return;
       market=data.stocks;yahooRevision=data.revision;yahooLastRead=Date.now();if(!await recalculate())return;initSectors();render();
-    }else renderYahooStatus();
-  }catch(error){if(source!=='yahoo'||generation!==yahooGeneration)return;yahooError=error.message;renderYahooStatus();}
+    }else if(['orderblocks','liquidity','watchlist'].includes(view)&&!snapshot.length)render();else renderYahooStatus();
+  }catch(error){if(source!=='yahoo'||generation!==yahooGeneration)return;yahooError=error.message;render();}
   if(source==='yahoo'&&generation===yahooGeneration)yahooTimer=setTimeout(()=>pollYahoo(generation),yahooStatus?.refreshing?1300:3000);
 }
 function renderOverview(){
@@ -173,7 +175,18 @@ async function syncSourceTerminal(force=false){
  if(generation===terminalSendGeneration&&view==='terminal')frame.contentWindow.postMessage({type:'orderbook-market-finish',key},location.origin);
 }
 window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('source-terminal')?.contentWindow)return;if(event.data?.type==='orderbook-terminal-ready'){$('source-terminal').dataset.ready='true';syncSourceTerminal(true);}if(event.data?.type==='orderbook-terminal-flow-ready'){$('source-terminal').removeAttribute('aria-busy');performance.mark('orderbook-terminal-flow-ready');}if(event.data?.type==='orderbook-terminal-painted'){$('source-terminal').removeAttribute('aria-busy');performance.mark('orderbook-terminal-ready');}if(event.data?.type==='orderbook-open-stock'&&typeof event.data.symbol==='string')openStock(event.data.symbol);});
-function render(){workspace?.render(view);syncSourceTerminal();requestAnimationFrame(resizeTerminal);renderOverview();if(view==='orderblocks')renderOrderblocks();if(view==='liquidity')renderLiquidity();if(view==='watchlist')renderWatchlist();if(view==='journal')renderJournal();$('watch-count').textContent=watches.size;drawVisibleCharts();if($('stock-dialog').open)renderStock(false);}
+function render(){
+ workspace?.render(view);syncSourceTerminal();requestAnimationFrame(resizeTerminal);renderOverview();
+ const phase=source==='yahoo'?marketPageState({hasSnapshot:!!snapshot.length,initialLoading:yahooInitialLoading,status:yahooStatus,error:yahooError,analyzing:document.body.dataset.analyzing==='true'}):'ready';
+ if(['orderblocks','liquidity','watchlist'].includes(view)){
+  if(phase==='ready'){if(view==='orderblocks')renderOrderblocks();if(view==='liquidity')renderLiquidity();if(view==='watchlist')renderWatchlist();}
+  setPageState($(view+'-view'),phase);
+ }
+ if(view==='journal')renderJournal();
+ if(['journal','settings','feedback'].includes(view))setPageState($(view+'-view'),'ready');
+ $('watch-count').textContent=watches.size;drawVisibleCharts();if($('stock-dialog').open)renderStock(false);
+}
+document.addEventListener('click',event=>{if(event.target.closest('[data-retry-market]'))connectYahoo();});
 function ensureTerminal(){const frame=$('source-terminal');if(frame.contentWindow?.OrderbookTerminalReady)frame.dataset.ready='true';if(!frame.getAttribute('src')){frame.setAttribute('aria-busy','true');frame.src=frame.dataset.src;}}
 for(const link of document.querySelectorAll('[data-view=terminal]')){link.addEventListener('pointerenter',ensureTerminal,{once:true});link.addEventListener('focus',ensureTerminal,{once:true});}
 function navigate(next){view=headings[next]?next:'terminal';if(view==='terminal')ensureTerminal();else $('source-terminal')?.contentWindow?.postMessage({type:'orderbook-visibility',visible:false},location.origin);document.body.dataset.view=view;for(const node of document.querySelectorAll('.main-nav [data-view]')){node.classList.toggle('active',node.dataset.view===view);if(node.dataset.view===view)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');}for(const key of Object.keys(headings))$(key+'-view').hidden=key!==view;$('view-heading').textContent=headings[view][0];$('view-description').textContent=headings[view][1];$('direction-filter').hidden=view==='journal';$('stock-search').disabled=view==='journal';$('sector-filter').disabled=view==='journal';document.title=headings[view][0]+' · OrderBook';render();if(view==='terminal')syncSourceTerminal(true);}

@@ -2763,8 +2763,9 @@ function renderStack() {
   document.documentElement.style.setProperty('--tx', 1);
   PH.risen = S.risen || (S.risen = new Set());
   phSideMode();
+  PH.deferred?.cancel();PH.deferred=null;
   const gen = ++PH.gen;
-  phBuild(gen,ATOMIC_THEME).catch(e => console.warn('phone build failed', e));
+  phBuild(gen,ATOMIC_THEME).catch(e => {if(gen!==PH.gen)return;PH.deferred?.cancel();PH.deferred=null;const placeholder=PH.body?.querySelector('.phremaining-loading');if(placeholder){placeholder.classList.add('failed');placeholder.innerHTML='<p>Chart section could not load.</p><button type="button" data-act="retry">Retry chart</button>';}console.warn('phone build failed',e);});
 }
 async function phBuild(gen,atomic=false) {
   const W = phContentW(), geo = phGeo(W), m = M;
@@ -2773,16 +2774,30 @@ async function phBuild(gen,atomic=false) {
   const body = B.body = el('div', 'phbody' + (geo.wide ? ' wide' : '') + (geo.wide && W < 700 ? ' r3' : ''), holder);   // each body carries its own variant
   const steps = [phBuildMarket, b => phBuildFlow(b, 0), b => phBuildFlow(b, 1), b => phBuildFlow(b, 2), b => phBuildBranch(b, 1), b => phBuildBays(b, 1), b => phBuildBranch(b, -1), async b => { await phBuildBays(b, -1); phBuildEvent(b); }, phBuildFoot];
   B.ms = [];
+  const lazy=!PH.restRequested&&typeof IntersectionObserver!=='undefined';
   for (const step of steps) {
     if (gen !== PH.gen || m !== M || !S.stacked) { phZero(holder); holder.remove(); return; }   // !S.stacked: the frame went to the desktop stage
     const t0 = performance.now(); await step(B); B.ms.push(Math.round(performance.now() - t0));   // PH.buildMs: one task per section
-    if(B.firstReveal&&!B.atomic&&B.ms.length===1){B.cw=W;B.theme=document.documentElement.dataset.theme||'dark';B.body.dataset.renderTheme=B.theme;phSwap(B,holder);}
+    if(B.ms.length===1&&(lazy||B.firstReveal&&!B.atomic)){
+      let resume,finish,observer;
+      if(lazy){
+        B.restRoot=el('div','phremaining',B.body);B.restRoot.style.minHeight=Math.ceil(W*1.4)+'px';
+        B.placeholder=el('div','phremaining-loading',B.restRoot);B.placeholder.setAttribute('role','status');B.placeholder.setAttribute('aria-label','Loading flow and ranked stocks');
+        B.placeholder.innerHTML='<div class="phloading-axis"></div><div class="phloading-cards"><i></i><i></i><i></i></div>';
+        const gate=new Promise(resolve=>{resume=resolve;});const finished=new Promise(resolve=>{finish=resolve;});
+        const deferred={gen,start(){if(gen!==PH.gen)return Promise.resolve(false);PH.restRequested=true;observer?.disconnect();resume(true);return finished;},cancel(){observer?.disconnect();resume(false);finish(false);},finish};PH.deferred=deferred;B.deferred=deferred;
+        B.resume=gate;
+        observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))deferred.start();},{rootMargin:'0px',threshold:0});observer.observe(B.restRoot);
+      }
+      B.cw=W;B.theme=document.documentElement.dataset.theme||'dark';B.body.dataset.renderTheme=B.theme;B.primaryReady=true;phSwap(B,holder);
+      if(lazy){if(!await B.resume)return;if(gen!==PH.gen||m!==M||!S.stacked)return;performance.mark('orderbook-phone-sections-start');}
+    }
     if(!atomic)await phYield();
   }
   if (gen !== PH.gen || m !== M || !S.stacked) { phZero(holder); holder.remove(); return; }
   B.cw = W; B.theme = document.documentElement.getAttribute('data-theme') || 'dark';
   B.body.dataset.renderTheme=B.theme;
-  B.complete=true;phSwap(B, holder);
+  B.placeholder?.remove();if(B.restRoot)B.restRoot.style.minHeight='';B.complete=true;phSwap(B, holder);
 }
 /* the swap waits while a finger is down, while the page scrolls (idle ≥150 ms) and while an intro plays */
 function phSwap(B, holder) {
@@ -2813,7 +2828,7 @@ function phSwap(B, holder) {
   phOnScroll();
   if(B.firstReveal){PH.secs.forEach(sec=>{PH.risen.add(sec.key);sec.risen=true;});PH.tiers.forEach(t=>PH.risen.add(phTierKey(t)));PH.body.classList.add('phquick-reveal');}
   PH.onSwap.forEach(f => { try { f(B); } catch (e) { console.warn(e); } });
-  if(B.complete)PH.initialReady=true;
+  if(B.primaryReady||B.complete)PH.initialReady=true;if(B.complete){if(PH.deferred===B.deferred)PH.deferred=null;B.deferred?.finish(true);performance.mark('orderbook-phone-sections-ready');}
   parent.postMessage({type:'orderbook-terminal-painted'},location.origin);
   PH.swapMs = Math.round(performance.now() - tSwap);
 }
@@ -2884,7 +2899,7 @@ function phAnchorStored() {
 
 /* ---------------- section scaffolding ---------------- */
 function phSection(B, station, kind, key, extra) {
-  const sec = el('section', 'phsec', B.body); sec.dataset.station = station;
+  const sec = el('section', 'phsec', B.restRoot||B.body); sec.dataset.station = station;
   const rec = Object.assign({ key, station, el: sec, kind, vis: false, risen: false }, extra || {});
   B.secs.push(rec);
   return rec;
@@ -2928,8 +2943,8 @@ function phBuildMarket(B) {
   const g = el('div', 'schips', sw); g.style.gridTemplateColumns = `repeat(${B.geo.secCols},minmax(0,1fr))`;
   secs.forEach(x => {
 
-    const c = el('button', 'chip ' + (x.chg > 0 ? 'up' : 'dn'), g, `<div class="r1"><span class="cap">${phEsc(x.sec)}</span><span class="v" style="color:${x.chg > 0 ? 'rgba(124,255,196,.8)' : 'rgba(255,154,168,.8)'}">${pctStr(x.chg)}</span></div>`);
-    c.type = 'button'; c.dataset.sec = x.sec; c.setAttribute('aria-label', `${x.sec} ${pctStr(x.chg)}, ${x.adv} of ${x.n} up`);
+    const c = el('button', 'chip ' + (x.chg > 0 ? 'up' : 'dn'), g, `<div class="r1"><span class="cap">${x.sec}</span><span class="v" style="color:${x.chg > 0 ? 'rgba(124,255,196,.8)' : 'rgba(255,154,168,.8)'}">${pctStr(x.chg)}</span></div>`);
+    c.type = 'button'; c.dataset.sec = x.sec; c.setAttribute('aria-label', `${c.querySelector('.cap').textContent} ${pctStr(x.chg)}, ${x.adv} of ${x.n} up`);
   });
   B.secChips = g;
 }
@@ -3058,7 +3073,7 @@ function phBuildFlow(B, phase) {
 }
 
 /* ---------------- a branch: lens band + tiers c4 → c3 → c2 inside echo brackets ---------------- */
-function phBuildBranch(B, side) {
+async function phBuildBranch(B, side) {
   const m = B.M, geo = B.geo, W = B.W, sd = phSd(side), mos = m.mos[sd];
   const rec = phSection(B, sd, 'branch', 'branch:' + sd, { side });
   phSideVars(rec.el, side);
@@ -3069,8 +3084,8 @@ function phBuildBranch(B, side) {
   const land = {};
   const all = m.selected.filter(s => s.side === side && !s.event);
   const cMax = Math.max(0.01, ...all.map(s => Math.abs(s.c)));
-  ['c4', 'c3', 'c2'].forEach(key => {
-    const list = mos[key]; if (!list.length) return;
+  for(const key of ['c4','c3','c2']){
+    const list = mos[key]; if (!list.length) continue;
     const t = geo.tier[key], n = t.n, gap = geo.gap, Wc = Math.floor((W - (n - 1) * gap) / n);
     const ranks = list.map(s => s.rank);
     const tier = el('div', 'phtier', tiersEl); tier.dataset.anchor = `tier:${sd}:${key}`;
@@ -3083,21 +3098,23 @@ function phBuildBranch(B, side) {
       const h = Math.round(t.base * (0.8 + 0.4 * mean / cMax));
       const rw = el('div', 'phrow', tb); rw.style.gridTemplateColumns = `repeat(${row.length},${Wc}px)`;
       const off = (W - (row.length * Wc + (row.length - 1) * gap)) / 2;
-      row.forEach((s, j) => {
+      for(const [j,s] of row.entries()){
+        if(B.gen!==PH.gen)return;
         const cell = el('div', 'phcell', rw);
         const T = { s, key, w: Wc, h, side, pick: 0, row: rows.length, col: j, cx: off + j * (Wc + gap) + Wc / 2 };
         buildTile(m, T, cell, 'stack', true);
         Ts.push(T); land[s.s] = T.cx;
-      });
+        if(!B.atomic)await phYield();
+      }
       rows.push({ el: rw, h });
     }
     // one ticker size per tier (the longest symbol sets it), then one layout read and one paint per tile
     const fs = Math.min(...Ts.filter(T => T.tkFit).map(T => T.tkFit.fs));
     if (isFinite(fs)) Ts.forEach(T => { if (!T.tkFit) return; T.tkFit = tickerFit(T.s.s, fs, T.sp.tkAvail, T.sp.floor); applyTicker(T.tkEl, T.tkFit); });
     Ts.forEach(T => { if (T.plate) readTilePlate(T); });
-    Ts.forEach(T => { if (T.plate) finishTile(T); if (T.cv) T.cv.style.opacity = COLDIM[key]; T.built = true; B.tiles.push(T); B.tileBy[T.s.s] = T; });
+    for(const T of Ts){if(B.gen!==PH.gen)return;if(T.plate)finishTile(T);if(T.cv)T.cv.style.opacity=COLDIM[key];T.built=true;B.tiles.push(T);B.tileBy[T.s.s]=T;if(!B.atomic)await phYield();}
     B.tiers.push({ side, key, el: tier, rows, tiles: Ts });
-  });
+  }
   // picks land mid-rim (their tiles are in the setup bays below); the event lands at the right end
   (side > 0 ? m.buyPicks : m.sellPicks).forEach(s => { land[s.s] = W / 2 + (s.pick - 2) * 18; });
   m.selected.filter(s => s.side === side && s.event).forEach(s => { land[s.s] = W - 14; });
@@ -3476,8 +3493,10 @@ function phTap(e, target) {
   // empty space: clears the selection and closes the sheet
   if (PH.sel || PH.sh.open) { phSheetClose(); }
 }
-function phAct(b, e) {
+async function phAct(b, e) {
   const a = b.dataset.act;
+  if(a==='retry'){PH.restRequested=true;renderStack();return;}
+  if((a==='nav'&&b.dataset.to!=='market'||a==='pick'||a==='replay')&&PH.deferred){const gen=PH.gen;if(!await PH.deferred.start()||gen!==PH.gen)return;}
   if (a === 'nav') { const to = b.dataset.to, t = to === 'market' ? PH.body && PH.body.firstElementChild : phStationEl(to); PH.navHold = { to, t: performance.now() }; PH.lastScroll = performance.now(); phNavLight(to); if (to === 'market') window.scrollTo({ top: 0, behavior: 'smooth' }); else phScrollToEl(t); return; }
   if (a === 'find') { phOpenList('all', 0); return; }
   if (a === 'list') { phOpenList(b.dataset.filter || 'all', +(b.dataset.side || 0)); return; }
@@ -3673,7 +3692,8 @@ function phStep(d) {
   const sym = L[i]; PH.sh.i = i; PH.sh.sym = sym;
   const s = M.bySym[sym]; phSelect({ kind: s && s.event ? 'anomaly' : 'stock', sym }); phSheetRender(false);
 }
-function phJump(to) {
+async function phJump(to) {
+  if(PH.deferred){const gen=PH.gen;if(!await PH.deferred.start()||gen!==PH.gen)return;}
   const s = M.bySym[PH.sh.sym]; if (!s) return;
   let e = null, y = null;
   if (to === 'flow' && PH.flow) { e = PH.flow.el; y = PH.flow.lane(s.lane); }
@@ -4966,7 +4986,7 @@ async function buildTicketsProgressive(model,geometry,root){
  for(const ticket of geometry.tickets){if(M!==model||G!==geometry)return;ticket.event?fitAnom(ticket.el):fitTicket(ticket);await new Promise(resolve=>setTimeout(resolve,0));}
 }
 function stagePhases(progressive=false){
- const st=$('#stage'),keep=obFindKeep();FX.hover=null;FX.pinned=null;PH.gen++;
+ const st=$('#stage'),keep=obFindKeep();FX.hover=null;FX.pinned=null;PH.deferred?.cancel();PH.deferred=null;PH.gen++;
  st.classList.remove('brush');$('#inspector')?.classList.remove('on');
  G=layout(S.Hd,M);G.paletteName=document.documentElement.dataset.theme;css(st,{width:1920,height:S.Hd,left:S.left,top:S.top});st.style.transform='scale('+S.s+')';
  st.classList.toggle('t3off',!S.tier3);st.style.setProperty('--tx',S.tx);st.style.setProperty('--txc',S.crest2?Math.min(S.tx,1.3):Math.min(S.tx,1.08));st.classList.toggle('crest2',!!S.crest2);document.documentElement.style.setProperty('--tx',S.tx);
