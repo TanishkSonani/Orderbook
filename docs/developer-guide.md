@@ -1,0 +1,121 @@
+# Developer guide
+
+## Architecture
+
+Orderbook is a buildless JavaScript application with native ES modules and a Node HTTP server. Browser libraries and fonts are vendored. No external npm package is required at runtime.
+
+```mermaid
+flowchart LR
+    NSE[NSE F&O membership] --> Universe[Universe service]
+    Yahoo[Yahoo minute and daily candles] --> Market[Market service]
+    Universe --> Market
+    Market <--> Cache[Local disk cache]
+    Market --> API[Local HTTP API]
+    API --> App[Browser analytics and workspace]
+    App --> Terminal[Terminal iframe]
+    App --> Charts[TradingView charts and overlays]
+    App <--> Storage[Browser local storage]
+```
+
+The Node server fetches/caches market data. Ranking, order blocks, sectors, journal statistics and risk sizing are currently calculated in the browser. The terminal iframe receives already analyzed stocks from the parent and adapts them to its canvas/DOM renderer.
+
+## Code map
+
+| Path | Responsibility |
+| --- | --- |
+| `server.mjs` | Loopback HTTP server, static files, health and Yahoo routes. |
+| `server/fno-universe.mjs` | Exchange membership parsing, validation, refresh and last-good manifest. |
+| `server/data/fno-universe.json` | Verified membership snapshot; metadata, not cached stock prices. |
+| `server/yahoo.mjs` | Provider calls, candle normalization, session/baseline validation. |
+| `server/market-service.mjs` | Paced refreshes, cache persistence, session isolation and coverage. |
+| `server/market-content.mjs` | Stable market-content identity; polling timestamps alone do not invalidate charts. |
+| `public/assets/app.js` | Main application state, navigation, provider polling, dialogs and chart controls. |
+| `public/assets/engine.js` | Candle aggregation, independent market analytics and import validation. |
+| `public/assets/source-terminal/` | Terminal presentation, feed adapter and theme handling. |
+| `public/assets/tv-chart.js` | Native chart controller and order-block/level primitives. |
+| `public/assets/order-block-display.js` | Display periods and stable identity for current/historical blocks. |
+| `public/assets/chart-labels.js` | Collision-aware label placement. |
+| `public/assets/sector-summary.js` | Majority direction and sorted sector/member summaries. |
+| `public/assets/journal-analytics.js` | Net P&L, daily equity/drawdown and journal validation. |
+| `public/assets/workspace.js` | Home, journal, settings, local feedback and full-stock analysis. |
+| `public/assets/sample-data.js` / `universe.js` | Explicit synthetic demonstration only; not production membership. |
+
+## Local API
+
+These routes are served by the local Node process. They are not routes on the visual reference website.
+
+| Method | Route | Response / behavior |
+| --- | --- | --- |
+| GET | `/health` | Application health JSON. |
+| GET | `/api/yahoo/market` | Latest single-session stock snapshot, revision and status. |
+| GET | `/api/yahoo/status` | Scan progress, provider failures, freshness, universe and coverage metadata. |
+| GET | `/api/yahoo/refresh` | Starts/coalesces a background refresh and immediately returns status. |
+
+The HTTP server accepts GET/HEAD, serves frontend modules directly and binds to `127.0.0.1`. It has no login, journal-write, order-placement or billing API.
+
+Important response concepts:
+
+- `revision` changes for economically relevant candle/baseline/membership changes, rather than every provider poll.
+- `latestFetchedAt` exposes fresh polling activity independently of the data revision.
+- `coverage` contains `eligible`, `available`, `missingSymbols`, `percent` and `complete`.
+- `universe` identifies the exchange source, verification time, stale/error state and unclassified members.
+- A latest-session snapshot excludes older-session members instead of silently mixing their dates.
+
+## Storage and lifecycle
+
+| Data | Owner |
+| --- | --- |
+| Membership and Yahoo cache | Node process, `.cache/` files. |
+| Journal, watchlist, preferences | Browser local storage. |
+| Imported market dataset | Current browser tab. |
+| Demo candles | Explicit browser-generated synthetic dataset. |
+
+The browser polls provider status, fetches a new snapshot when its revision changes, analyzes that snapshot and updates visible views. Identical data keys are not repeatedly structured-cloned into the terminal iframe. The chart preserves its visible range on same-stock/same-interval data/theme updates; selecting a new interval still changes the displayed aggregation.
+
+On shutdown the server closes its listener. Restart it after backend changes. Static assets use no-cache headers; reload the page after editing browser modules.
+
+## Development commands
+
+```bash
+npm run dev
+npm test
+npm run check
+```
+
+Windows PowerShell can use `npm.cmd`. Tests use Node's built-in runner and fixtures; a live provider/account is not needed. CI runs syntax checks and tests on Node.js 22/24 across Ubuntu/Windows.
+
+There is no bundler, generated build directory, npm dependency installation or committed `node_modules/` directory.
+
+## Working on analytics
+
+Read [data-and-calculations.md](data-and-calculations.md) before changing the engine. Keep the following distinctions explicit:
+
+- Candle observations versus estimates, particularly depth, liquidity and OI.
+- Previous-close quoted return versus session-open direction/flow.
+- Completed five-minute structure versus the chart's selected display interval.
+- An unavailable provider result versus a deliberately selected synthetic demo.
+- Full eligible membership versus successfully loaded, current-session coverage.
+
+Add deterministic tests for meaningful changes to these boundaries. A missing price/sector/zone should remain identifiable, rather than being invented to make a chart look complete.
+
+## Frontend verification
+
+For chart/layout changes, manually inspect desktop and mobile, light/dark, both directional cards and an expanded sidebar. Check complete percentage/price glyphs, chart containment, hover-to-detail, label collisions, interval persistence and a partial-coverage state.
+
+The committed screenshots document the product, not an automated browser-test dependency. Local profiling reports, raw captures and generated test screenshots are intentionally excluded.
+
+## Adding another provider
+
+Kotak Neo is a candidate, not an implemented adapter. A future integration should preserve the normalized candle contract and explicit provenance while adding genuine field availability. Broker authentication belongs on the server; never ship access tokens in frontend modules or commit them to the repository.
+
+Do not label OHLCV-derived estimates as actual depth, aggressor flow or OI. Cash-equity and futures-contract identity must remain distinct.
+
+## Contributing and repository hygiene
+
+1. Use a topic branch and keep changes scoped.
+2. Run tests and syntax checks.
+3. Verify affected product flows and update docs/screenshots when their behavior changes.
+4. Keep `.cache/`, `.backups/`, raw research captures, personal exports, tokens and generated reports out of commits.
+5. Retain third-party license files and visible chart attribution.
+
+This is currently a local utility. A hosted, multi-user service would require deliberate authentication, authorization, persistent storage and operational design; changing the bind address alone is not such an implementation.

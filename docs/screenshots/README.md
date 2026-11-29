@@ -1,0 +1,75 @@
+# Product screenshot gallery
+
+These are screenshots of the current local application, captured with an isolated browser profile. Market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
+
+Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some panels are captured at their full content height. Journal entries and the example trading results are **fictional documentation data**, not personal trades or performance claims.
+
+## Market overview
+
+![Home dashboard in dark mode](home-dark.png)
+
+## Full terminal — dark
+
+![Full F&O terminal in dark mode](terminal-dark.png)
+
+## Full terminal — light
+
+![Full F&O terminal in light mode](terminal-light.png)
+
+## Expanded navigation
+
+![Expanded sidebar alongside the light terminal](navigation-light.png)
+
+## Bullish order block
+
+![Bullish hover popup with current and historical order-block bands](order-block-bullish.png)
+
+## Bearish order block
+
+![Bearish hover popup with current and historical order-block bands](order-block-bearish.png)
+
+## Full stock details
+
+![Stock detail chart, levels and cash-equity risk calculator](stock-details-light.png)
+
+## Ranked setups
+
+![Ranked setups and searchable stock table](ranked-setups-dark.png)
+
+## Watchlist
+
+![A browser-local stock shortlist](watchlist-dark.png)
+
+## Estimated liquidity profiles
+
+![Candle-derived volume-at-price profiles](liquidity-profiles-dark.png)
+
+## Journal — fictional example
+
+![Fictional demonstration trades with net P&L, equity, drawdown and calendar](journal-demo-dark.png)
+
+## Settings
+
+![Workspace preferences and backup controls](settings-dark.png)
+
+## Data sources
+
+![Yahoo, import and explicit sample controls](data-source-dark.png)
+
+## Expanded sectors
+
+![Full descending sector report with constituent majority direction](sector-report-light.png)
+
+## Mobile Home
+
+![Home on mobile](mobile-home-light.png)
+
+## Mobile terminal
+
+![Responsive terminal stations on mobile](mobile-terminal-light.png)
+
+## Mobile stock details
+
+![Responsive full stock details](mobile-stock-details-light.png)
+
+[Back to Orderbook](../../README.md)

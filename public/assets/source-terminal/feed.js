@@ -1,0 +1,47 @@
+import {setupSignal} from '../setup-signal.js';
+import {constrainFlowY,orderFlowLanes} from '../flow-routing.js';
+import {flowTimeProject,flowTimeUnproject} from '../flow-projection.js';
+import {sessionFlowPath} from '../session-flow.js';
+import {rankStocks,aggregateBars,vwapSeries} from '../engine.js';
+import {createStockChart} from '../tv-chart.js';
+import {layoutChartLabels} from '../chart-labels.js';
+const displayText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+window.OB_PEEK=false;
+window.OBF_LOGOS={v:'',m:{}};
+let resolveReady,revision='';
+const feed=window.OBF_FEED={data:null,etag:'',onUpdate:null,ready:new Promise(r=>resolveReady=r),chart:async symbol=>feed.data?.stocks.find(s=>s.s===symbol)?.x?.k};
+let openingDetail=true;try{openingDetail=localStorage.getItem('orderbook.flowProjection')!=='uniform';}catch{}
+const projectionButton=document.createElement('button');projectionButton.id='flow-projection';projectionButton.className='flow-projection';document.body.appendChild(projectionButton);
+function projectionLabel(){projectionButton.textContent=openingDetail?'Opening detail ↔':'Uniform time ↔';projectionButton.title='Opening detail expands early time without changing prices. Time labels show actual timestamps. Click to switch.';projectionButton.setAttribute('aria-pressed',String(openingDetail));document.documentElement.dataset.flowProjection=openingDetail?'opening-detail':'uniform';}
+projectionLabel();projectionButton.onclick=()=>{openingDetail=!openingDetail;projectionLabel();try{localStorage.setItem('orderbook.flowProjection',openingDetail?'opening-detail':'uniform');}catch{}window.dispatchEvent(new Event('resize'));};
+const charts=new Map();
+window.OrderbookUI={setupSignal,constrainFlowY,orderFlowLanes,timeProject:f=>flowTimeProject(f,openingDetail),timeUnproject:f=>flowTimeUnproject(f,openingDetail),flowPath:sessionFlowPath,layoutLabels:layoutChartLabels,openDetail(symbol){parent.postMessage({type:'orderbook-open-stock',symbol},location.origin);},detailButton(parentNode,stock){if(!stock)return;parentNode.dataset.symbol=stock.symbol;if(parentNode.id!=='inspector'){const button=document.createElement('button');button.type='button';button.className='open-stock-detail';button.textContent='Open detailed view ↗';button.onclick=e=>{e.stopPropagation();window.OrderbookUI.openDetail(stock.symbol);};parentNode.appendChild(button);return;}parentNode.tabIndex=0;parentNode.setAttribute('role','link');parentNode.setAttribute('aria-label','Open '+stock.symbol+' details');parentNode.onclick=e=>{e.stopPropagation();window.OrderbookUI.openDetail(stock.symbol);};parentNode.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.OrderbookUI.openDetail(stock.symbol);}};}};
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent||e.data?.t!=='ob-theme')return;requestAnimationFrame(()=>{for(const [box,chart]of charts){if(box.isConnected&&box._stock)chart.update(box._stock,{timeframe:5,showVWAP:true,showZones:true,showVolume:false});}});});
+
+window.OrderbookTV={render(box,stock){box._stock=stock;const controller=createStockChart(box);controller.update(stock,{timeframe:5,showVWAP:true,showZones:true,showVolume:false});charts.set(box,controller);}};
+new MutationObserver(()=>{for(const [box,chart] of charts)if(!box.isConnected){chart.remove();charts.delete(box);}}).observe(document.body,{childList:true,subtree:true});
+function tape(s){
+ const bars=aggregateBars(s.bars,5),vw=vwapSeries(bars),at=time=>{const i=bars.findIndex(b=>b.time>=time);return i<0?Math.max(0,bars.length-1):i;};
+ const levels=z=>{const sign=s.direction==='bullish'?1:-1,E=sign>0?z.high:z.low,risk=Math.abs(z.high-z.low)+s.atr*.15,SL=E-sign*risk;return {s:at(z.confirmedTime??z.formedTime??z.time),b:at(z.time),zl:z.low,zh:z.high,el:E,eh:E,E,SL,T1:E+sign*risk*2,T2:E+sign*risk*3.5};};
+ const hist=s.zones.map(levels);if(s.zone){const current=levels(s.zone);Object.assign(current,{E:s.zoneLevel,el:s.zoneLevel,eh:s.zoneLevel,SL:s.stop,T1:s.target1,T2:s.target2});hist.push(current);}
+ hist.sort((a,b)=>a.s-b.s);
+ return {o:bars.map(b=>b.open),h:bars.map(b=>b.high),l:bars.map(b=>b.low),c:bars.map(b=>b.close),v:bars.map(b=>b.volume),w:vw,hist,b:s.zone?at(s.zone.time):-1,g:s.zone?at(s.zone.time):-1,u:s.zone?at(s.zone.formedTime??s.zone.time):-1,iv:5};
+}
+function convert(stocks,status){
+ const ranked=stocks.map(s=>({...s,name:displayText(s.name),sector:displayText(s.sector)})),sectors=new Map(),last=Math.max(...stocks.map(s=>s.bars.at(-1).time)),day=stocks[0].sessionDate||new Date(last+19800000).toISOString().slice(0,10);
+ const now=new Date(last+19800000),clock=now.toISOString().slice(11,19),elapsed=Math.max(1,now.getUTCHours()*60+now.getUTCMinutes()-555+1);
+ const data=ranked.map(s=>{
+  const sector=sectors.get(s.sector)||{sec:s.sector,chg:0,n:0,up:0};sector.chg+=(s.price/s.bars[0].open-1)*100;sector.n++;sector.up+=s.change>=0;sectors.set(s.sector,sector);
+  return {s:s.symbol,n:s.name,sec:s.sector,g:s.direction==='bullish'?'bull':'bear',p:s.percentile/100,c:s.change,l:s.price,o:s.previousClose,cp:s.changeValue,w:s.relativeVolume||1,top:!s.choppy&&s.rank<=20,local:s,x:s.zone?{z:[s.zone.low,s.zone.high],e:[s.zoneLevel,s.zoneLevel,s.zoneLevel],sl:s.stop,t:[s.target1,s.target2],op:[s.target2,s.target2],a:s.atr,hl:[s.high,s.low],vw:s.vwap,k:tape(s)}:null};
+ });
+ return {meta:{status:status?.marketHours?'live':'closed',clock,open:'09:15',el:elapsed,generated_at_ist:day+'T'+clock},stocks:data,sectors:[...sectors.values()].map(s=>({...s,adv:s.up,chg:s.chg/s.n}))};
+}
+function accept(stocks,status,key){
+ if(!stocks?.length||key===revision)return;const first=!feed.data;revision=key;feed.data=convert(stocks,status);feed.etag=key;feed.at=Date.now();document.querySelector('#sourceNotice').textContent=(key.startsWith('sample-')?'Synthetic sample':key.startsWith('import-')?'Imported candles':'Yahoo Finance')+(status?.coverage?' · F&O '+status.coverage.available+'/'+status.coverage.eligible+(status.coverage.complete?' complete':' PARTIAL'):'')+' · '+feed.data.meta.generated_at_ist.slice(0,10)+' '+feed.data.meta.clock+' IST · Flow: % from open (clipped at zero by setup side) · cards: % vs previous close · estimated profiles';
+ if(first)resolveReady();else if(feed.onUpdate)feed.onUpdate(feed.data);
+}
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='orderbook-market')accept(e.data.stocks,e.data.status,e.data.key);});
+feed.load=async()=>{try{const response=await fetch('/api/yahoo/market');if(!response.ok)return;const data=await response.json();accept(rankStocks(data.stocks),data.status,'yahoo-'+data.revision);}catch{}};
+await import('./renderer.js');
+parent.postMessage({type:'orderbook-terminal-ready'},location.origin);
+if(parent===window)await feed.load();

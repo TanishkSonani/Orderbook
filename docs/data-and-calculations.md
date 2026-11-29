@@ -1,0 +1,98 @@
+# Data and calculations
+
+This document explains what is observed, what is calculated and what is unavailable. All analytic rules below describe **this repository's implementation**, not a recovered private trading algorithm.
+
+## Universe and coverage
+
+The production universe comes from NSE's official [F&O market-lot CSV](https://nsearchives.nseindia.com/content/fo/fo_mktlots.csv). The parser excludes index derivatives and rows without listed contract lots, validates symbols/duplicates, and builds the individual-stock list.
+
+The bundled verified manifest is in `server/data/fno-universe.json`. A list more than six hours old is revalidated during a provider scan. A malformed, unexpectedly short or unavailable response retains the last verified list, with its age/error exposed. Membership is not a fixed “top 200” cutoff.
+
+Known sector labels are retained; additional members use the NSE [Nifty 500 industry reference](https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv) where available. Unclassified members remain included. These categories are not a claim to reproduce another product's sector taxonomy.
+
+Coverage is the number of eligible stocks with valid candles from the selected latest session divided by the current eligible count. Missing/stale-session symbols are named. Cached stocks removed from membership are excluded before reports are built.
+
+## Yahoo adapter
+
+The backend requests one-minute chart data over five days and daily chart data over three months. It selects the latest regular IST session, excludes malformed/null candles, and requires at least two usable session candles. Daily history is cached for 12 hours.
+
+The previous-close baseline prefers the preceding minute session, with explicit metadata/daily-history fallbacks. When daily/minute price scales disagree, compatible history can be aligned; otherwise that daily baseline is disabled and a quality warning is retained. The app does not manufacture a large return from inconsistent scales.
+
+This is a public Yahoo chart interface, not a broker-authenticated exchange feed or an availability/freshness guarantee. Requests are paced and coalesced. HTTP 429 causes a cooldown; a failed request retains the last fetched candles and their timestamp.
+
+## Return, direction and breadth
+
+```text
+quoted change % = (latest close / previous close - 1) × 100
+flow change %   = (price / session open - 1) × 100
+session direction = bullish when latest close >= session open, bearish otherwise
+```
+
+Consequently, a stock's session direction can differ from the sign of its quoted daily change after an opening gap. The flow starts at a common zero point at the session open. Its directional overview clips contrary excursions at zero; it is not a substitute for the full candlestick history.
+
+Opening-detail mode projects elapsed-time fraction as `fraction ** 0.6`; Uniform time uses linear spacing. Actual prices and timestamp labels are retained. The vertical overview is rank-mapped, rather than a conventional linear price chart.
+
+Sector direction uses advancing/declining counts against previous close. Unchanged shares do not vote. Sector return is an equal-weight arithmetic mean of loaded members, not a market-cap-weighted index or money-flow amount. Rows sort descending by that return.
+
+## Strength, choppiness and conviction
+
+When a daily baseline exists:
+
+```text
+average daily move = mean(high - low) of completed daily sessions
+                     in the preceding 50 calendar days
+directional strength = (latest close - session open) / average daily move
+```
+
+The choppiness filter compares the largest upward and downward excursions from the open. A stock is choppy when the larger excursion is no more than twice the smaller one, with a small numerical floor. Without a valid daily baseline, the fallback uses recent directional efficiency and displacement relative to ATR.
+
+Conviction combines recent directional efficiency, displacement, VWAP alignment and relative volume. Relative volume compares the last ten source candles with the current session's average candle volume; it is not a multi-day institutional-volume measure. Choppy stocks receive zero conviction and do not qualify as ranked picks.
+
+The scanner can shortlist up to 20 candidates per side and select up to three eligible setups, with an active zone, explicit event-risk exclusion where supplied, and at most two picks per sector. Yahoo does not provide a verified event calendar here. Displayed directional connections are ordered by quoted percentage change; that order is distinct from the strength/conviction calculation.
+
+See `public/assets/engine.js` for the exact weights and tie-breaking behavior.
+
+## Order-block detection
+
+The detector consumes **only completed five-minute bars**:
+
+1. Compare a bar's close with the highest high / lowest low of the previous **8 bars**.
+2. Require a directional close through that structure and volume at least **1.05×** the prior bars' mean. An absent/zero volume baseline does not qualify.
+3. Search backward through the previous **7 bars** for the last opposite candle.
+4. Use that candle's **full low–high wick range** as the order block. Do not create the same origin/direction block twice.
+5. Confirmation time is the close of the breakout candle, not its opening timestamp.
+6. A later completed close below a bullish block's low, or above a bearish block's high, invalidates it.
+7. Select the latest active block matching the stock's session direction.
+
+Each block retains the origin, structure level, confirmation close/volume, relative confirmation volume and invalidation time. The charts show historical periods and keep the selected block visible even when it falls outside the history-display limit.
+
+The reference product's captured renderer accepts low/high and setup-history values from its backend. That does **not** reveal its private detector. Preview-only synthetic ATR geometry is not treated as evidence of an actual institutional-zone algorithm.
+
+## Entry, invalidation, targets and profiles
+
+- Entry/reference is the selected block's upper boundary for bullish setups, lower boundary for bearish setups.
+- Invalidation is beyond the opposite edge by **0.15× five-minute ATR**. ATR here is a mean of recent true ranges, not a claim to match a proprietary smoother.
+- The first target uses recent source-candle extremes with a minimum two-risk-unit distance. The second extends another 1.5 risk units beyond that target.
+- Displayed R:R uses the second target relative to entry/invalidation.
+- Additional levels use completed-bar pivots and session context. They are independent estimates.
+- Volume-at-price profiles spread candle volume over each candle's low/high range. A candle-direction split is **not** exchange bid/ask delta, resting orders or trade aggression.
+
+## OI-based signals
+
+The Yahoo adapter does not supply derivatives open-interest changes. It therefore displays **LONG SETUP / SHORT SETUP**. `setup-signal.js` supports buildup/covering classifications only when genuine signed OI change is supplied; the current Yahoo pipeline does not supply it.
+
+## Journal and position sizing
+
+```text
+gross long P&L  = (exit - entry) × quantity
+gross short P&L = (entry - exit) × quantity
+net closed P&L = gross P&L - recorded fees
+```
+
+Open trades are excluded from closed-result statistics. Equity/drawdown uses the displayed daily closed-P&L sequence. The risk calculator floors quantity to fit both the cash budget and the configured risk budget. It does not model leverage, derivatives lots or execution costs.
+
+## Imported data
+
+CSV/JSON imports are explicit alternatives to Yahoo, not automatic replacements. They are validated for symbol uniqueness, candle count, OHLC consistency, timestamps, volume and a single IST session. Imports last for the active tab session. Files are not uploaded to the source website or a brokerage.
+
+The [example datasets](../examples/README.md) are synthetic format demonstrations. They must not be described as exchange data or actual trading results.

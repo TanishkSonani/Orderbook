@@ -1,0 +1,35 @@
+import http from 'node:http';
+import {createReadStream} from 'node:fs';
+import {stat} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {MarketService} from './server/market-service.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const port = Number(process.env.PORT || 5173);
+const market=new MarketService({cacheDir:path.join(root,'..','.cache')});
+const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8'};
+const server = http.createServer(async(req,res)=>{
+  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});res.end();return;}
+  try{
+    const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    if(pathname === '/health'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{"status":"ok","application":"orderbook"}');return;}
+    if(pathname.startsWith('/api/yahoo/')){
+      await market.ready;
+      if(pathname==='/api/yahoo/refresh')market.refresh().catch(()=>{});
+      if(!['/api/yahoo/refresh','/api/yahoo/status','/api/yahoo/market'].includes(pathname)){res.writeHead(404);res.end();return;}
+      res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+      res.end(JSON.stringify(pathname==='/api/yahoo/market'?market.snapshot():market.status()));return;
+    }
+    const relative = pathname==='/' || pathname.startsWith('/app/') ? 'index.html' : pathname.replace(/^\/+/, '');
+    const filename = path.resolve(root,relative);
+    if(!filename.startsWith(root+path.sep)){res.writeHead(403);res.end('Forbidden');return;}
+    const info=await stat(filename);
+    if(!info.isFile())throw new Error('not-file');
+    res.writeHead(200,{'Content-Type':types[path.extname(filename)]||'application/octet-stream','Content-Length':info.size,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors "+(pathname==='/terminal.html'?"'self'":"'none'")});
+    if(req.method==='HEAD'){res.end();return;}createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
+  }catch{res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('Not found');}
+});
+server.listen(port,'127.0.0.1',()=>console.log(`OrderBook is ready at http://localhost:${port}\nYahoo Finance data loads when you open the terminal. No broker token required. Press Ctrl+C to stop.`));
+server.on('error',e=>{console.error(e.code==='EADDRINUSE'?`Port ${port} is in use. Set PORT to another port and restart.`:e.message);process.exitCode=1;});
+for(const signal of ['SIGINT','SIGTERM']) process.on(signal,()=>server.close(()=>process.exit(0)));
