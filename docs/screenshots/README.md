@@ -95,3 +95,13 @@ The detail view separates weighted conviction points from setup eligibility and 
 ## Provider Settings
 
 ![Local token field, provider capabilities and validated import controls](settings-light.png)
+
+## Modern phone panels (2.0.2)
+
+![Modern mobile Market panel with a viewport-sized graph](terminal-mobile-dark.png)
+
+![Mobile Rankings panel](modern-mobile-rankings.png)
+
+![Mobile Setups panel with readable cards](modern-mobile-setups.png)
+
+![All pages available in mobile navigation](mobile-navigation.png)

@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-2.0.1-5B6EF5)
+![Version](https://img.shields.io/badge/version-2.0.2-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -183,3 +183,5 @@ Kotak Neo is available as a future-provider preference with token entry in Setti
 | Settings and status | Local Kotak token save/remove, future-provider readiness and a compact data-status popover instead of a repeated banner. |
 
 See [setup](setup.md), [provider/import formats](docs/providers-and-recordings.md) and [calculation rules](docs/data-and-calculations.md). No genuine OI captures are bundled; these panels stay unavailable until valid actual captures are imported. OI evidence remains separate from structural order blocks and candle-derived profiles. Source origin is not authenticated by schema validation.
+
+On phones, the menu button opens every page. Classic remains the default. Modern provides **Market / Rankings / Setups** panels, a sector-context drawer and touch previews, keeping the market chart within the available viewport.

@@ -87,3 +87,7 @@ The current adapter has no genuine derivatives OI, bid/ask depth, aggressor-side
 Use Scan to choose Day, Last hour or Last 15 minutes. The scan window changes the return/ranking baseline; your detailed chart interval stays independent. Missing aligned minute history produces unavailable evidence. Display options controls sector mean/median, emphasis, distribution, optional FLAT and locally cached logos. FLAT and CHOPPY measure different things.
 
 Enable Nifty 50 for a benchmark on the same return baseline. Sessions reviews actual captured boards and stops automatic live polling until you return to the latest provider board. The detail evidence section includes recorded Day ranks, futures buildup and option positioning when genuine imported evidence is available. These signals do not prove institutional activity. Settings supplies the imports, archive review and future Kotak token option. [Read the evidence rules](providers-and-recordings.md).
+
+## Using a phone
+
+The menu icon exposes all eight pages without a sideways navigation strip. Modern separates Market, Rankings and Setups into three panels. Sector context opens above its button without pushing the plot down the page. Stock previews lead to the full chart; the chosen candle interval survives theme changes. Classic remains available by default, including its Market/Flow/Bullish/Bearish stations.

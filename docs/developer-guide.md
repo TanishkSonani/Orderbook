@@ -163,3 +163,7 @@ Classic is the default and supports Day. The optional Modern terminal uses CSS g
 Run npm run check to validate every browser/server/test/script module; npm test uses temporary directories and deterministic fixtures. No credentials or real OI imports belong in tests. All private caches and runtime ownership metadata remain ignored.
 
 In 2.0.1, preview messages carry their revision key. A completed revision owns its full flow and is not replaced by a duplicate summary during navigation. Repeated completed revisions repaint the retained data. Classic rendering waits for feed readiness. `observed-flow.js` owns actual return points, missing-minute breaks and extrema-preserving display sampling; Modern no longer clips stock paths at zero.
+
+## Mobile workspace (2.0.2)
+
+`mobile-ui.js` owns the page-navigation disclosure and closes it on route changes, Escape or wider layouts. It clones trusted navigation links without duplicate IDs and refreshes their accessible labels/counts on opening. `mobile.css` scopes touch controls, compact status/toolbar, the Options sheet and stock detail layout to phones. The Modern renderer owns its Market/Rankings/Setups state; CSS exposes one panel below 980px. Inactive panes retain data, chart drawing skips hidden geometry, and existing observers paint newly visible mini charts. Sector context is a temporary overlay rather than extra chart height. Desktop still displays all three regions together.

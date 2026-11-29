@@ -1,3 +1,4 @@
+import {mountMobileNavigation} from './mobile-ui.js';
 import {readScannerOptions,normalizeScannerOptions} from './scanner-options.js';
 import {hydrateChartStock,peekChartStock} from './chart-data.js';
 import {marketPageState,setPageState} from './loading-ui.js';
@@ -320,7 +321,7 @@ new ResizeObserver(()=>requestAnimationFrame(resizeTerminal)).observe($('session
 new ResizeObserver(()=>requestAnimationFrame(resizeTerminal)).observe($('data-status'));
 window.addEventListener('resize',resizeTerminal);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('terminal-focused')){$('terminal-focus').click();}});
 workspace=createWorkspace({getState:()=>({snapshot,market:market.length||source!=='yahoo'?market:marketOverview,journal,watches,source,error:source==='yahoo'||source==='recording'?yahooError:null,status:source==='yahoo'?yahooStatus:null}),actions:{render,openStock,toggleWatch,newTrade,editTrade:trade=>newTrade(trade),navigate,setTheme,toast,save,read,download,replaceJournal:next=>{journal=next;save('journal',journal);render();}}});
-initSectors();navigate(location.hash.slice(1)||'home');setTheme(read('theme','dark')==='light'?'light':'dark');connectYahoo();
+mountMobileNavigation();initSectors();navigate(location.hash.slice(1)||'home');setTheme(read('theme','dark')==='light'?'light':'dark');connectYahoo();
 
 async function reloadBoard(selection=recordingSelection){
  haltYahoo();const generation=yahooGeneration;recordingSelection=selection;if(selection)rankTracker.reset();

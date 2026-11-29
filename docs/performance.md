@@ -113,3 +113,9 @@ Browser verification covers the 218-stock chart, six desktop connections, theme 
 ## Navigation and desktop fit (2.0.1)
 
 Classic is now the default; explicitly saved Modern preferences persist. Modern retains completed flow data across route changes instead of letting a duplicate summary erase it. The desktop grid uses compact card rows and shorter footer labels, with a denser layout for shorter viewports. Browser checks covered returning from Home/Order Blocks/Settings without refresh, 218 paths, no text collisions, and no chart-container scrolling at desktop widths 1100/1350/1817 with 900px height and at 1350px width with 800/850/1000px heights. Narrow phone layouts remain stacked for readability. These checks do not replace the measured 2.0.0 Lighthouse results above.
+
+## Mobile workspace follow-up (2.0.2)
+
+Modern phone layouts now expose one Market/Rankings/Setups panel at a time. Its Market graph fits the remaining viewport at 320×640, 360×740, 390×844 and 412×915 without horizontal or outer vertical overflow. Longer setup lists scroll within their panel. A full navigation disclosure replaces clipped page links, controls have larger touch areas, and Options uses a bottom sheet. Classic station navigation, all eight page widths, stock drilldown, timeframe preservation and themes were checked in a touch-enabled browser profile; desktop fit/navigation checks still pass.
+
+A fresh audit of the default Classic phone terminal measured performance 63, LCP 4.98 s, TBT 648 ms and CLS 0.0183; accessibility, best practices and SEO were 100. This is a single local simulated run and a different initial renderer from the 2.0.0 Modern measurements. The work improves phone layout and interaction, but does not establish a green mobile performance score or real-device smoothness.
