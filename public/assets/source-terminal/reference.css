@@ -1473,16 +1473,15 @@ body.stacked #obFind{display:none}
 .ticket.tight-quote .rowa>.ltp{flex:none;margin-left:auto;line-height:1.5}.ticket.tight-quote .rowa{gap:4px}
 .ticket.tight-quote .rowa>.tkr{flex:1 1 0;min-width:0}
 
-/* Keep sector labels readable in screen pixels instead of shrinking every label for the longest name. */
-#chips .sector-label-group{position:absolute;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;pointer-events:auto;padding-right:2px}
-#chips .sector-label-group>.chip{position:relative;left:auto;top:auto;width:100%;height:var(--sector-chip-height);flex:none;padding:2px var(--sector-pad) 0;opacity:1}
-#chips .sector-label-group .chip .r1{gap:5px;align-items:baseline;min-width:0;overflow:hidden}
-#chips .sector-label-group .chip .r1 .cap{font-size:var(--sector-font);font-weight:650;letter-spacing:.02em;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-#chips .sector-label-group .chip .r1 .v{font-size:var(--sector-font);flex:none;padding-left:0}
-#chips .sector-label-group .chip .strip{left:var(--sector-pad);right:var(--sector-pad);height:3px;bottom:2px}
-#stack .schips .chip{height:32px}#stack .schips .chip .r1{gap:5px;min-width:0}#stack .schips .chip .cap{font-size:10.5px;letter-spacing:.02em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}#stack .schips .chip .v{font-size:11px;flex:none}
+/* All sector headers fit their lane; no underlines or nested scroll areas. */
+#chips .sector-label-group{position:absolute;display:grid;grid-auto-flow:column;overflow:visible;pointer-events:auto;padding:0}
+#chips .sector-label-group>.chip{position:relative;left:auto;top:auto;width:100%;height:100%;min-height:0;padding:0 var(--sector-pad);opacity:1;display:flex;align-items:center;border-radius:2px}
+#chips .sector-label-group .chip .r1{width:100%;gap:5px;align-items:center;min-width:0;line-height:1.15}
+#chips .sector-label-group .chip .r1 .cap{font-size:var(--sector-font);font-weight:750;letter-spacing:0;color:var(--ink);flex:1;min-width:0;white-space:nowrap}
+#chips .sector-label-group .chip .r1 .v{font-size:var(--sector-font);font-weight:700;letter-spacing:0;flex:none;padding:0}
+#chips .sector-label-group .chip .strip,#stack .schips .chip .strip{display:none}
+#stack .schips .chip{height:25px;padding:4px 6px;justify-content:center}#stack .schips .chip .r1{gap:5px;min-width:0}#stack .schips .chip .cap{font-size:10px;font-weight:750;letter-spacing:0;flex:1;min-width:0;white-space:normal;overflow:visible}#stack .schips .chip .v{font-size:10px;font-weight:700;flex:none}
 
 :root{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
-#chips .sector-label-group{scrollbar-color:rgba(125,145,167,.45) transparent}#chips .sector-label-group::-webkit-scrollbar{width:5px}#chips .sector-label-group::-webkit-scrollbar-track{background:transparent}#chips .sector-label-group::-webkit-scrollbar-thumb{background:rgba(125,145,167,.45);border-radius:6px}
 
 .rk[data-movement]::after{content:attr(data-movement);position:absolute;right:0;top:100%;white-space:nowrap;font:600 9px var(--f-num);color:var(--ink-2)}.tile.rank-entered{animation:rank-entry 1.2s ease-out}@keyframes rank-entry{from{box-shadow:0 0 18px rgba(var(--sc),.7)}to{box-shadow:none}}

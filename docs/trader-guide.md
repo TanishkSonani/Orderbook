@@ -36,7 +36,7 @@ The terminal brings together the market pulse, directional paths, ranked profile
 - **LONG SETUP / SHORT SETUP** is intentional: the Yahoo adapter has no derivatives OI change to establish buildup or covering.
 - **Opening detail** expands early time on the flow axis. Switch to **Uniform time** for equal minute spacing.
 - The overview clips contrary historical excursions at the neutral axis to keep each line in its assigned directional section. Open the candle chart to inspect the unmodified price history.
-- On short screens, the enlarged sector-label groups scroll so their text can remain readable.
+- Sector headers use compact bold text without underlines or nested scrollbars. Short desktop windows use extra columns to keep all labels readable.
 
 Hover a stock to trace its connection. Click the popup to open full details. Focus view gives the terminal the whole window; Escape exits it.
 

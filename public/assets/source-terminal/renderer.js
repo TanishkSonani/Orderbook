@@ -1327,10 +1327,15 @@ function drawWalls(M, G, wrap) {
 function buildChips(M,G,root){
  warpQ(G);root.innerHTML='';const scale=S.s||1,secs=M.D.sectors.slice().sort((a,b)=>b.chg-a.chg);
  for(const side of [1,-1]){const list=secs.filter(x=>side>0?x.chg>0:x.chg<=0);if(!list.length)continue;
-  const top=side>0?G.T0+8:G.yT+16,bottom=side>0?G.yT-12:G.T1-4;
+  const top=side>0?G.T0+6:G.yT+12,bottom=side>0?G.yT-8:G.T1-3,available=Math.max(1,(bottom-top)*scale);
+  // Compact rows first; add columns on short windows instead of tiny text or scrolling.
+  const columns=Math.max(1,Math.ceil(list.length*14/available)),rows=Math.ceil(list.length/columns),pitch=Math.min(17,available/rows),font=Math.min(10,Math.max(9.5,pitch-4));
+  const measure=obMeasure,required=Math.max(...list.map(x=>measure('750 '+font+'px '+FONT_UI,x.sec)+measure('700 '+font+'px '+FONT_NUM,pctStr(x.chg))+15));
+  const columnWidth=Math.max(145,Math.ceil(required)),gap=5;
   const group=el('div','sector-label-group',root);group.dataset.side=side>0?'bull':'bear';group.setAttribute('aria-label',(side>0?'Bullish':'Bearish')+' sectors');
-  css(group,{left:72,top,width:150/scale,height:Math.max(22/scale,bottom-top),gap:3/scale});group.style.setProperty('--sector-font',10.5/scale+'px');group.style.setProperty('--sector-chip-height',22/scale+'px');group.style.setProperty('--sector-pad',5/scale+'px');
-  for(const x of list){const c=el('div','chip fade0 '+(side>0?'up':'dn'),group);c.dataset.sec=x.sec;c.title=x.sec+' '+pctStr(x.chg);let strip='';for(let i=0;i<x.n;i++)strip+='<i style="background:'+(side>0?'rgba(30,158,110,.9)':'rgba(194,58,82,.75)')+'"></i>';c.innerHTML='<div class="r1"><span class="cap">'+x.sec+'</span><span class="v">'+pctStr(x.chg)+'</span></div><div class="strip">'+strip+'</div>';}
+  css(group,{left:72,top,width:(columnWidth*columns+gap*(columns-1))/scale,height:Math.max(pitch,rows*pitch)/scale,gap:0});
+  group.style.gridTemplateRows='repeat('+rows+', '+pitch/scale+'px)';group.style.gridTemplateColumns='repeat('+columns+', '+columnWidth/scale+'px)';group.style.columnGap=gap/scale+'px';group.style.setProperty('--sector-font',font/scale+'px');group.style.setProperty('--sector-pad',4/scale+'px');
+  for(const x of list){const c=el('div','chip fade0 '+(side>0?'up':'dn'),group);c.dataset.sec=x.sec;c.title=x.sec+' '+pctStr(x.chg);c.innerHTML='<div class="r1"><span class="cap">'+x.sec+'</span><span class="v">'+pctStr(x.chg)+'</span></div>';}
  }
 }
 
@@ -3208,14 +3213,14 @@ function phBuildMarket(B) {
   el('div', 'phsub', sw, `<b>SECTORS</b><span>${secs.length}</span>`);
   const g = el('div', 'schips', sw); g.style.gridTemplateColumns = `repeat(${B.geo.secCols},minmax(0,1fr))`;
   secs.forEach(x => {
-    let strip = ''; for (let i = 0; i < x.n; i++) strip += `<i style="background:${i < x.adv ? 'rgba(30,158,110,.9)' : 'rgba(194,58,82,.75)'}"></i>`;
-    const c = el('button', 'chip ' + (x.chg > 0 ? 'up' : 'dn'), g, `<div class="r1"><span class="cap">${phEsc(x.sec)}</span><span class="v" style="color:${x.chg > 0 ? 'rgba(124,255,196,.8)' : 'rgba(255,154,168,.8)'}">${pctStr(x.chg)}</span></div><div class="strip">${strip}</div>`);
+
+    const c = el('button', 'chip ' + (x.chg > 0 ? 'up' : 'dn'), g, `<div class="r1"><span class="cap">${phEsc(x.sec)}</span><span class="v" style="color:${x.chg > 0 ? 'rgba(124,255,196,.8)' : 'rgba(255,154,168,.8)'}">${pctStr(x.chg)}</span></div>`);
     c.type = 'button'; c.dataset.sec = x.sec; c.setAttribute('aria-label', `${x.sec} ${pctStr(x.chg)}, ${x.adv} of ${x.n} up`);
   });
   B.secChips = g;
 }
 /* one type size for every chip label (buildChips' rule): tracking first, then size; the value never shrinks */
-function phFitChips(g){for(const cap of g.querySelectorAll('.chip .cap')){cap.style.fontSize='10.5px';cap.style.letterSpacing='.02em';cap.title=cap.textContent;}}
+function phFitChips(g){for(const cap of g.querySelectorAll('.chip .cap')){cap.style.fontSize='10px';cap.style.fontWeight='750';cap.style.letterSpacing='0';cap.title=cap.textContent;}}
 
 function phCrest(B) {
   const box = B.crestBox; if (!box) return;
