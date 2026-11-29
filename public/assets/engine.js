@@ -1,3 +1,4 @@
+import {calculateConviction} from './conviction.js';
 // Independent, transparent analytics. These are not OrderBlock's private formulas.
 export const sum = a => a.reduce((s,x)=>s+x,0);
 export const mean = a => a.length ? sum(a)/a.length : 0;
@@ -73,13 +74,13 @@ export function analyzeStock(stock,end=Infinity){
   const relativeVolume=mean(bars.slice(-10).map(b=>b.volume))/(mean(bars.map(b=>b.volume))||1);
   const alignment=direction==='bullish'?last.close>=vwap:last.close<=vwap;
   const normalizedMove=Math.abs(net)/(Math.max(atr,previousClose*.001)||last.close*.005);
-  const strength=clamp(efficiency*.65+Math.min(normalizedMove/9,1)*.25+(alignment?.1:0),0,1);
+
   const positiveExcursion=Math.max(...bars.map(b=>b.high))-first.open;
   const negativeExcursion=first.open-Math.min(...bars.map(b=>b.low));
   const hasBaseline=Number.isFinite(stock.averageDailyMove)&&stock.averageDailyMove>0;
   const directionalStrength=hasBaseline?net/stock.averageDailyMove:null;
   const choppy=hasBaseline?Math.max(positiveExcursion,negativeExcursion)<=2*Math.max(.000001,Math.min(positiveExcursion,negativeExcursion)):efficiency<.18 || Math.abs(net)<atr*.7;
-  const score=choppy?0:Math.round(clamp(strength*88+Math.min(relativeVolume,2)*6,0,99));
+  const conviction=calculateConviction({efficiency,normalizedMove,alignment,relativeVolume,choppy,volumeAvailable:bars.some(b=>b.volume>0)}),{strength,score}=conviction;
   const structureBars=completedStructureBars(bars);
   const zones=findOrderBlocks(structureBars);
   const zone=zones.filter(z=>z.direction===direction&&z.active).at(-1)||null;
@@ -87,7 +88,7 @@ export function analyzeStock(stock,end=Infinity){
   const pivots=pivotLevels(structureBars);
   if(zone){pivots.push({price:first.open,time:first.time,type:direction==='bullish'?'support':'resistance'});if(direction==='bullish'&&previousClose<first.open||direction==='bearish'&&previousClose>first.open)pivots.push({price:previousClose,time:first.time,type:direction==='bullish'?'support':'resistance'});}
   const ladder=pivots.filter(l=>zone&&(direction==='bullish'?l.type==='support'&&l.price<stop:l.type==='resistance'&&l.price>stop)).sort((a,b)=>direction==='bullish'?b.price-a.price:a.price-b.price).filter((l,i,a)=>i===0||Math.abs(l.price-a[i-1].price)>atr*.2).slice(0,3).map((l,i)=>({...l,label:(direction==='bullish'?'S':'R')+(i+2)}));
-  return {...stock,bars,price:last.close,change,changeValue:last.close-previousClose,direction,score,strength,efficiency,relativeVolume,vwap,atr,structureBars,zones,zone,zoneLevel,stop,target1,target2,rr,ladder,directionalStrength,volume:sum(bars.map(b=>b.volume)),high:Math.max(...bars.map(b=>b.high)),low:Math.min(...bars.map(b=>b.low)),choppy,rank:0,pick:false,percentile:0};
+  return {...stock,bars,price:last.close,change,changeValue:last.close-previousClose,direction,score,strength,conviction,efficiency,relativeVolume,vwap,atr,structureBars,zones,zone,zoneLevel,stop,target1,target2,rr,ladder,directionalStrength,volume:sum(bars.map(b=>b.volume)),high:Math.max(...bars.map(b=>b.high)),low:Math.min(...bars.map(b=>b.low)),choppy,rank:0,pick:false,percentile:0};
 }
 export function rankStocks(stocks,end=Infinity){
   const analyzed=stocks.map(s=>analyzeStock(s,end)).filter(Boolean);
@@ -152,7 +153,7 @@ export function importMarketData(text,filename='data.json'){
     }).sort((a,b)=>a.time-b.time);
     const previousClose=Number(item.previousClose??item.previous_close??bars[0].open);
     if(!Number.isFinite(previousClose)||previousClose<=0)throw new Error(`${symbol}: previousClose must be positive.`);
-    return {symbol,name:String(item.name||symbol).slice(0,100),sector:String(item.sector||'OTHER').toUpperCase().slice(0,35),previousClose,eventRisk:item.eventRisk===true,bars};
+    return {symbol,name:String(item.name||symbol).slice(0,100),sector:String(item.sector||'OTHER').toUpperCase().slice(0,35),previousClose,...(typeof item.eventRisk==='boolean'?{eventRisk:item.eventRisk}:{}),bars};
   });
   const sessionDates=new Set(imported.flatMap(s=>s.bars.map(b=>new Date(b.time+19800000).toISOString().slice(0,10))));
   if(sessionDates.size>1)throw new Error('Import one trading session at a time. All candles must be on the same date in Asia/Kolkata.');

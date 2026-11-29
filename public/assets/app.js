@@ -1,3 +1,4 @@
+import {createDetailNavigation,detailNavigationState} from './detail-navigation.js';
 import {createMarketAnalyzer} from './market-analyzer.js';
 import {exchangeSession} from './exchange-calendar.js';
 import {createRankTracker,rankMovementText} from './rank-movement.js';
@@ -33,7 +34,7 @@ const storedWatch=read('watchlist',[]),storedJournal=read('journal',[]);
 let watches=new Set(Array.isArray(storedWatch)?storedWatch.filter(s=>typeof s==='string'):[]);
 let journal=Array.isArray(storedJournal)?storedJournal.filter(t=>t&&typeof t.id==='string'&&typeof t.symbol==='string'&&Number(t.quantity)>0&&Number(t.entry)>0):[];
 let market=[],snapshot=[],source='yahoo',sourceName='Yahoo Finance',end=Infinity,view='terminal',query='',sector='all',direction='all',sort='score',selected=null,timeframe=5,replay=null,toastTimer=null,pendingDelete=null;
-let terminalRevision=0,lastTerminalKey=null;
+let terminalRevision=0,lastTerminalKey=null,detailNavigation=null;
 let stockChart=null,resizeTimer=null,yahooStatus=null,yahooRevision=-1,yahooTimer=null,yahooGeneration=0,yahooError='',yahooLastRead=0;
 const marketAnalyzer=createMarketAnalyzer();marketAnalyzer.analyze([]).catch(()=>{});let analysisGeneration=0;
 const rankTracker=createRankTracker();
@@ -160,13 +161,27 @@ function render(){workspace?.render(view);syncSourceTerminal();requestAnimationF
 function ensureTerminal(){const frame=$('source-terminal');if(!frame.getAttribute('src')){frame.setAttribute('aria-busy','true');frame.src=frame.dataset.src;}}
 for(const link of document.querySelectorAll('[data-view=terminal]')){link.addEventListener('pointerenter',ensureTerminal,{once:true});link.addEventListener('focus',ensureTerminal,{once:true});}
 function navigate(next){view=headings[next]?next:'terminal';if(view==='terminal')ensureTerminal();else $('source-terminal')?.contentWindow?.postMessage({type:'orderbook-visibility',visible:false},location.origin);document.body.dataset.view=view;for(const node of document.querySelectorAll('.main-nav [data-view]')){node.classList.toggle('active',node.dataset.view===view);if(node.dataset.view===view)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');}for(const key of Object.keys(headings))$(key+'-view').hidden=key!==view;$('view-heading').textContent=headings[view][0];$('view-description').textContent=headings[view][1];$('direction-filter').hidden=view==='journal';$('stock-search').disabled=view==='journal';$('sector-filter').disabled=view==='journal';document.title=headings[view][0]+' · OrderBook';render();if(view==='terminal')syncSourceTerminal(true);}
-function openStock(symbol){if(!snapshot.some(s=>s.symbol===symbol))return;selected=symbol;const preferences=workspace?.preferences();if(preferences){if(!$('stock-dialog').open)timeframe=preferences.timeframe||5;$('risk-form').elements.capital.value=preferences.capital||100000;$('risk-form').elements.riskPercent.value=preferences.risk||1;for(const b of $('timeframe-controls').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.timeframe)===timeframe));}$('stock-dialog').classList.toggle('detail-expanded',read('detailExpanded',true));renderStock(true);if(!$('stock-dialog').open)$('stock-dialog').showModal();$('stock-dialog').scrollTop=0;requestAnimationFrame(drawDetailChart);}
+function defaultDetailContext(symbol){
+ const stock=snapshot.find(s=>s.symbol===symbol);let list,label;
+ if(view==='terminal'||view==='home'){list=snapshot.filter(s=>s.direction===stock.direction);if(view==='home')list=list.filter(s=>s.pick).sort((a,b)=>a.rank-b.rank);else list.sort((a,b)=>b.change-a.change||a.symbol.localeCompare(b.symbol));label=(view==='home'?'Home picks':'Terminal')+' · '+stock.direction;}
+ else if(view==='orderblocks'){list=sortStocks(filtered(),sort);label='Order blocks';}
+ else if(view==='watchlist'){list=filtered().filter(s=>watches.has(s.symbol));label='Watchlist';}
+ else if(view==='liquidity'){list=filtered().sort((a,b)=>b.volume-a.volume);label='Liquidity';}
+ else{list=[stock];label='Stock details';}
+ return {symbols:list.map(s=>s.symbol),label};
+}
+function updateDetailNavigation(){
+ const state=detailNavigationState(detailNavigation,snapshot,selected);
+ $('detail-navigation-position').textContent=state.index<0?'Stock unavailable':state.label+' · '+(state.index+1)+' / '+state.total;
+ for(const [id,symbol,label] of [['previous-stock',state.previous,'Previous'],['next-stock',state.next,'Next']]){const button=$(id);button.disabled=!symbol;button.title=symbol?label+': '+symbol:'No '+label.toLowerCase()+' stock';button.setAttribute('aria-label',button.title);}
+}
+function openStock(symbol,context={}){if(!snapshot.some(s=>s.symbol===symbol))return;if(!context.preserveContext)detailNavigation=createDetailNavigation(snapshot,symbol,context.symbols?context:defaultDetailContext(symbol));selected=symbol;const preferences=workspace?.preferences();if(preferences){if(!$('stock-dialog').open)timeframe=preferences.timeframe||5;$('risk-form').elements.capital.value=preferences.capital||100000;$('risk-form').elements.riskPercent.value=preferences.risk||1;for(const b of $('timeframe-controls').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.timeframe)===timeframe));}$('stock-dialog').classList.toggle('detail-expanded',read('detailExpanded',true));renderStock(true);if(!$('stock-dialog').open)$('stock-dialog').showModal();$('stock-dialog').scrollTop=0;requestAnimationFrame(drawDetailChart);}
 function renderStock(fillRisk){
-  const s=snapshot.find(s=>s.symbol===selected);if(!s)return;
+  const s=snapshot.find(s=>s.symbol===selected);if(!s){if($('stock-dialog').open){$('stock-dialog').close();toast('This stock is unavailable in the current session.');}return;}updateDetailNavigation();
   $('stock-dialog').classList.toggle('bearish',s.direction==='bearish');$('detail-avatar').textContent=s.symbol.slice(0,2);$('detail-symbol').textContent=s.symbol;$('detail-name').textContent=s.name+' · '+s.sector;
   $('detail-sparkline').innerHTML=sparkline(s,160,34);
-  $('detail-price').textContent='₹'+price(s.price);$('detail-change').textContent=percent(s.change)+' · '+(s.changeValue>=0?'+':'')+price(s.changeValue);$('detail-change').className=s.direction;
-  $('detail-rule').innerHTML=`<span class="direction-badge ${s.direction}">${s.pick?'PICK · ':''}${s.choppy?'CHOPPY':s.direction.toUpperCase()+' #'+s.rank}</span>`;
+  $('detail-price').textContent='₹'+price(s.price);$('detail-change').textContent=percent(s.change)+' · '+(s.changeValue>=0?'+':'')+price(s.changeValue);$('detail-change').className=s.change>=0?'bullish':'bearish';$('detail-change').title='Change versus previous close; setup direction is measured from the session open.';
+  $('detail-rule').innerHTML=`<span class="direction-badge ${s.direction}">${s.pick?'PICK · ':''}${s.choppy?'CHOPPY':s.direction.toUpperCase()+' #'+s.rank}</span><button type="button" class="text-button explain-score-link" data-explain-score aria-controls="conviction-explanation">Why this rank? ↓</button>`;
   $('detail-watch').innerHTML=icon('star');$('detail-watch').classList.toggle('starred',watches.has(s.symbol));$('detail-watch').setAttribute('aria-label',(watches.has(s.symbol)?'Remove from':'Add to')+' watchlist');$('detail-watch').setAttribute('aria-pressed',String(watches.has(s.symbol)));
   const sideCount=snapshot.filter(x=>x.direction===s.direction&&!x.choppy).length;
   const rule=s.eventRisk?'EVENT RISK':s.pick?'PICK · '+s.direction.toUpperCase()+' #'+s.rank:s.choppy?'CHOPPY':s.zone?'NOT PICKED · outside top 3':'NO ACTIVE ORDER BLOCK';
@@ -178,7 +193,7 @@ function renderStock(fillRisk){
 function updateRisk(){const f=$('risk-form');const input=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,Number(v)]));const r=sizePosition(input);$('risk-result').innerHTML=r.valid?`<span>Quantity<b>${fmt(r.quantity,0)}</b></span><span>Risk<b>₹${fmt(r.risk)}</b></span><span>Reward<b>₹${fmt(r.reward)}</b></span><span>R:R<b>1:${fmt(r.rr,1)}</b></span>${r.quantity===0?'<span class="risk-error">Capital or risk budget is too small for one share.</span>':''}`:`<span class="risk-error">${escape(r.error)}</span>`;}
 function drawDetailChart(){const s=snapshot.find(s=>s.symbol===selected);if(!s)return;if(!stockChart)stockChart=createStockChart($('detail-chart'),{onHover:b=>{$('candle-tooltip').hidden=!b;if(b)$('candle-tooltip').textContent=`${b.displayTime} IST  O ${price(b.open)}  H ${price(b.high)}  L ${price(b.low)}  C ${price(b.close)}`;}});stockChart.update(s,{timeframe,showVWAP:$('show-vwap').checked,showZones:$('show-zones').checked,showVolume:$('show-volume').checked});}
 function toggleWatch(symbol){if(watches.has(symbol)){watches.delete(symbol);toast(symbol+' removed from watchlist');}else{watches.add(symbol);toast(symbol+' added to watchlist');}save('watchlist',[...watches]);render();}
-function nextStock(delta){const list=filtered().sort((a,b)=>b.score-a.score),index=list.findIndex(s=>s.symbol===selected);if(list.length)openStock(list[(index+delta+list.length)%list.length].symbol);}
+function nextStock(delta){const state=detailNavigationState(detailNavigation,snapshot,selected),symbol=delta>0?state.next:state.previous;if(symbol)openStock(symbol,{preserveContext:true});}
 function playPause(){if(source!=='sample')return;if(replay){clearInterval(replay);replay=null;}else{if(end>=375)end=30;replay=setInterval(async()=>{end=Math.min(375,end+1);$('replay-slider').value=end;if(await recalculate())render();if(end===375)playPause();},1500);}$('replay-controls').classList.toggle('playing',!!replay);$('replay-button').innerHTML=icon(replay?'pause':'play');$('replay-button').setAttribute('aria-label',(replay?'Pause':'Play')+' sample replay');}
 function stopReplay(){if(replay)playPause();}
 function download(filename,text,type='application/json'){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -199,6 +214,7 @@ $('import-button').innerHTML=icon('upload')+'Data source';
 for(const b of document.querySelectorAll('[data-close].icon-button'))b.innerHTML=icon('x');
 document.addEventListener('click',event=>{
   const star=event.target.closest('[data-star]');if(star){event.preventDefault();event.stopPropagation();toggleWatch(star.dataset.star);return;}
+  if(event.target.closest('[data-explain-score]')){const panel=$('conviction-explanation');panel?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});panel?.focus({preventScroll:true});return;}
   const close=event.target.closest('[data-close]');if(close){$(close.dataset.close).close();return;}
   const symbol=event.target.closest('[data-symbol]');if(symbol&&!event.target.closest('#stock-dialog')){openStock(symbol.dataset.symbol);return;}
   const sec=event.target.closest('[data-sector]');if(sec){sector=sector===sec.dataset.sector?'all':sec.dataset.sector;$('sector-filter').value=sector;render();return;}
@@ -210,10 +226,10 @@ document.addEventListener('click',event=>{
   if(event.target.closest('[data-new-trade]'))newTrade();
 });
 document.addEventListener('keydown',event=>{
-  const input=/INPUT|TEXTAREA|SELECT/.test(event.target.tagName);
+  const input=!!event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"],[role="spinbutton"]');
   if(event.key==='/'&&!input&&!document.querySelector('dialog[open]')){event.preventDefault();if(view==='terminal'){$('source-terminal').contentWindow.postMessage({t:'ob-find'},location.origin);$('source-terminal').focus();}else $('stock-search').focus();}
   if((event.key==='Enter'||event.key===' ')&&event.target.matches('[data-symbol]')){event.preventDefault();openStock(event.target.dataset.symbol);}
-  if($('stock-dialog').open&&!$('trade-dialog').open&&!input){if(event.key==='ArrowRight')nextStock(1);if(event.key==='ArrowLeft')nextStock(-1);}
+  if($('stock-dialog').open&&!$('trade-dialog').open&&!input&&!event.defaultPrevented&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing&&(event.key==='ArrowRight'||event.key==='ArrowLeft')){event.preventDefault();nextStock(event.key==='ArrowRight'?1:-1);}
 });
 for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
 $('stock-search').addEventListener('input',setFilters);$('sector-filter').addEventListener('change',setFilters);$('clear-filters').onclick=clearFilters;

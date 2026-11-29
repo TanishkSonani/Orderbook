@@ -8,7 +8,7 @@ function chart(rows,meta={}){return {meta:{symbol:'SBIN.NS',currency:'INR',...me
 const intraday=chart([[at('2026-11-26T15:29:00+05:30'),98,100,97,99],[at('2026-11-27T09:15:00+05:30'),100,102,99,101],[at('2026-11-27T09:16:00+05:30'),101,103,100,102],[at('2026-11-27T16:00:00+05:30'),102,103,101,102]]);
 const daily=chart([[at('2026-11-25T09:15:00+05:30'),97,101,96,100],[at('2026-11-26T09:15:00+05:30'),99,102,98,99],[at('2026-11-27T09:15:00+05:30'),100,110,90,102]]);
 test('Yahoo normalizer selects one latest regular IST session and its actual previous close',()=>{
-  const s=normalizeYahooStock(['SBIN','State Bank','BANK'],intraday,daily,12345);assert.equal(s.sessionDate,'2026-11-27');assert.equal(s.bars.length,2);assert.equal(s.previousClose,99);assert.equal(s.averageDailyMove,4.5);assert.equal(s.baselineSessions,2);assert.equal(s.source,'yahoo');assert.equal(s.fetchedAt,12345);
+  const s=normalizeYahooStock(['SBIN','State Bank','BANK'],intraday,daily,12345);assert.equal(s.sessionDate,'2026-11-27');assert.equal(s.bars.length,2);assert.equal(s.previousClose,99);assert.equal(s.averageDailyMove,4.5);assert.equal(s.baselineSessions,2);assert.equal(s.source,'yahoo');assert.equal(s.eventRisk,null);assert.equal(s.fetchedAt,12345);
 });
 test('Yahoo null and malformed candles are excluded rather than converted to zero prices',()=>{
   const c=chart([[at('2026-11-27T09:15:00+05:30'),100,102,99,101],[at('2026-11-27T09:16:00+05:30'),null,103,100,102],[at('2026-11-27T09:17:00+05:30'),100,98,102,101]]);assert.equal(parseCandles(c).length,1);

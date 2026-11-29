@@ -129,3 +129,11 @@ Do not label OHLCV-derived estimates as actual depth, aggressor flow or OI. Cash
 5. Retain third-party license files and visible chart attribution.
 
 This is currently a local utility. A hosted, multi-user service would require deliberate authentication, authorization, persistent storage and operational design; changing the bind address alone is not such an implementation.
+
+## Decision context modules
+
+- `public/assets/conviction.js` owns weighted conviction arithmetic and setup-evidence explanations. Its score result is emitted by both worker and fallback analytics. Do not duplicate the formula in presentation code.
+- `public/assets/detail-navigation.js` captures symbol order at opening and resolves it against the latest snapshot. It never wraps into a different context or re-sorts an open detail on a minute update.
+- `sector-summary.js` owns mean/median, valid-value denominators, majority direction and descending metric ordering. UI colours follow the selected metric; breadth direction stays independent.
+
+The priority table in the README tracks the remaining provider, layout and recording work. A new provider must expose supported fields and units before OI-derived UI is enabled.

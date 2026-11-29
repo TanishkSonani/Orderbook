@@ -106,3 +106,11 @@ Open trades are excluded from closed-result statistics. Equity/drawdown uses the
 CSV/JSON imports are explicit alternatives to Yahoo, not automatic replacements. They are validated for symbol uniqueness, candle count, OHLC consistency, timestamps, volume and a single IST session. Imports last for the active tab session. Files are not uploaded to the source website or a brokerage.
 
 The [example datasets](../examples/README.md) are synthetic format demonstrations. They must not be described as exchange data or actual trading results.
+
+## Decision explanations and sector metrics (1.8.0)
+
+Conviction is calculated once in `conviction.js` and the same component points travel with the analyzed stock to the UI. Efficiency contributes up to 57.2 points, normalized displacement 22, VWAP agreement 8.8, and relative volume 12. The sum is capped at 99 and rounded; choppiness overrides it to zero. A session without positive volume earns no VWAP or volume points. Eligibility/context checks are separate from this weighted score. A missing event-risk flag stays unknown, including after import. No verified event calendar is implied by the absence of an exclusion flag, and the current score does not use derivatives OI.
+
+Sector mean and median both use member returns versus previous close; the default remains mean, descending. Median uses the midpoint of the middle two values for even member counts. Missing/non-finite returns are excluded from the calculation and the UP/DOWN vote, with their count retained. Normalized strength excludes members without a valid daily-range baseline. The terminal's separate sector labels use mean return from the session open, now stated in its footer.
+
+Stock detail captures the opened list order. Home uses same-side top picks, sector details use their member order, rankings respect the visible sort/filters, liquidity follows volume order, and watchlist follows its displayed order. Terminal details stay on the selected direction in descending quoted-return order. Refreshes skip removed stocks without reordering the remaining context; arrows stop at either boundary.

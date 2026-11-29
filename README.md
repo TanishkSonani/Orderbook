@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.7.1-5B6EF5)
+![Version](https://img.shields.io/badge/version-1.8.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -146,7 +146,7 @@ npm test
 npm run check
 ```
 
-The current release includes **57 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
+The current release includes **69 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
 
 ```text
 public/              Browser application, styles, fonts and vendored charts
@@ -165,3 +165,20 @@ Read the [developer guide](docs/developer-guide.md) for architecture, API contra
 Journal entries, watchlists and preferences are stored in the current browser. Imported market data lasts for the current tab session. There is no cloud sync, authentication, billing or order execution. The server binds to `127.0.0.1`; publishing this repository does not deploy the application.
 
 Planned directions include a broker-backed live feed, derivatives OI/depth, historical storage and server-backed journal persistence. **Kotak Neo is not integrated in this release.**
+
+## Utility priorities
+
+| Priority | UI and logic work | Status |
+| --- | --- | --- |
+| Must have | Explain conviction with the actual score contributions, rank basis, pick exclusions and unavailable evidence. | Shipped in 1.8.0 |
+| Must have | Keep stock detail navigation in the opened board/sector order, stable across refreshes, with clear boundaries. | Shipped in 1.8.0 |
+| Must have | Explain return baselines and sector aggregation; exclude unmeasured returns from breadth. | Shipped in 1.8.0; mean, median and normalized-strength views available |
+| Must have | Preserve dynamic full-F&O membership, explicit coverage, real OHLC, completed-bar setup confirmation and no fabricated loading figures. | Existing safeguards retained |
+| Must have next | Provider contract with explicit capabilities, symbol/expiry/unit validation, per-field provenance and genuine derivatives OI. | Planned; live derivatives features need a validated feed |
+| Must have next | Responsive desktop chart geometry with readable minimum text sizes; compact board API with detailed candles on demand. | Planned; scan coverage must remain complete |
+| Must have next | Persistent real-session recording for rank/setup review and reproducible history. | Planned; no synthetic reconstruction as historical evidence |
+| Good to have | Nifty comparison overlay, optional small-move category and alternate scanner windows. | Planned; keep baselines explicit and choppiness separate from flatness |
+| Good to have | Locally cached logos and an optional distribution-band overview. | Planned |
+| Good to have | Exchange EOD reconciliation and historical derivatives statistics. | Planned; EOD archives cannot supply real intraday paths |
+
+OI accumulation zones and option-chain levels will be labelled separately from structural order blocks and candle-derived profiles. The priorities are independently implemented in the existing application; the comparison repository's code and brand assets are not bundled.

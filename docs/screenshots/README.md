@@ -81,3 +81,13 @@ Desktop hover and phone tap open a chart with two-column setup statistics on the
 ![Desktop Home preview](home-preview-desktop.png)
 
 <img src="home-preview-mobile.png" alt="Phone Home setup preview" width="320">
+
+## Ranking explanations
+
+The detail view separates weighted conviction points from setup eligibility and unconfirmed evidence. Captured with the cached 27 November session; these screens do not imply a verified event calendar or futures OI feed.
+
+![Conviction contributions and setup evidence in dark mode](ranking-explanation-dark.png)
+
+![Conviction contributions and setup evidence in light mode](ranking-explanation-light.png)
+
+<img src="ranking-explanation-phone.png" alt="Why this rank on a phone, below the sticky navigation" width="320">
