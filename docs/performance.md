@@ -7,7 +7,7 @@ Orderbook prioritizes useful market context and responsive controls. Faster anim
 1. The navigation and session status appear immediately. The terminal reserves its space with a graph-shaped skeleton: flow, ranking columns and hero cards, with no fabricated stock figures.
 2. Home shows real breadth and sectors from available candles while the worker ranks setups. Pending picks say **Ranking setups**, rather than presenting an unfinished scan as a final result.
 3. Opening the terminal loads its frame. The market pulse and flow paint before the ranked profiles and hero cards. The initial reveal is short; the longer introduction remains available through replay.
-4. Native popup/detail chart code warms during idle time after visible content is ready, or loads on demand. A chart placeholder holds its space while it loads. Data-saving preferences disable speculative chart warming.
+4. Native popup/detail chart code warms on pointer interaction intent, or loads when opened. A chart placeholder holds its space while it loads. Data-saving preferences disable speculative chart warming.
 5. Liquidity profiles draw near the viewport. Scrolling brings the next profiles into view without calculating every offscreen canvas at once.
 
 The terminal frame is not loaded merely because Home is open. Hovering or focusing its navigation link can fetch its resources in advance.
@@ -25,7 +25,7 @@ The terminal consumes analyzed candles directly. It no longer constructs synthet
 - Large JSON and text responses negotiate gzip. Market responses retain `no-store`; static resources use validators so unchanged files can return HTTP 304.
 - Indian-number formatters are reused rather than repeatedly constructed during rendering.
 
-## Measurements
+## Earlier measurements (1.7)
 
 Measured on Windows/headless Edge at 1366×768 with 218 stocks from the same cached 27 November session, two interleaved cold browser runs per view. Provider refreshes were held constant; market responses went through the real local HTTP servers. These are local observations, not production service-level guarantees.
 
@@ -51,3 +51,30 @@ A fresh full-universe Yahoo scan is still bounded by provider response time, pac
 ## Guidance used
 
 Breaking work into cooperative tasks follows [web.dev’s long-task guidance](https://web.dev/articles/optimize-long-tasks). Deferring chart modules and offscreen content follows [web.dev’s loading guidance](https://web.dev/articles/efficiently-load-third-party-javascript). Motion controls follow [W3C’s reduced-motion technique](https://www.w3.org/WAI/WCAG22/Techniques/css/C39).
+
+## Lighthouse optimization (1.8.1)
+
+Four supplied Home/Terminal desktop/mobile reports identified large layout shifts, delayed terminal rendering, long main-thread tasks, light-theme contrast failures and accessible button-name mismatches. Some JavaScript entries belonged to injected browser extensions; those are excluded from the application changes.
+
+Changes reserve Home/status/chart space, apply saved theme and route before first paint, use a viewport flex layout for the desktop frame, and preserve the Home heading across overview/full-data updates. An early overview provides real sector context. Native chart modules wait for intent. Initial plume/card builds and worker handoff yield in short chunks; palette lookup avoids repeated DOM walks. Closed markets reuse complete closing caches.
+
+The complete 218-stock market response compressed from 1,515,261 JSON bytes to 776,179 compact bytes (48.8% smaller) for the same cached session; every candle and metadata field matched the JSON response exactly. No stocks were removed to improve the score.
+
+### Measurement method
+
+Clean headless Edge 155, Lighthouse 13.4.1, cold HTTP cache, the same 218-stock 27 November session, simulated report throttling, explicit desktop 1350x940 and mobile 412x823 viewports. The supplied reports disabled screen emulation; fresh measurements explicitly enable it. Browser extensions are disabled in both baseline and optimized runs. The clean baseline uses the default Lighthouse settling window. Optimized runs additionally wait at least five seconds after load so that the audit includes the real chart, and final screenshots are checked; these are indicative comparisons rather than identical trace-duration experiments. Scores are local single-run observations and vary with machine load, providers and network conditions.
+
+| View | Clean baseline score | Optimized score | LCP before to after | CLS before to after |
+| --- | ---: | ---: | --- | --- |
+| Home, desktop | 63 | 96 | 0.70 s to 1.34 s | 0.7279 to 0.0160 |
+| Terminal, desktop | 49 | 95 | 2.34 s to 0.91 s | 0.1870 to 0.0009 |
+| Home, mobile | 43 | 81 | 2.90 s to 1.51 s | 0.9113 to 0.0002 |
+| Terminal, mobile | 26 | 46 | 11.75 s to 9.17 s | 0.2441 to 0.0012 |
+
+Accessibility, best practices and SEO scored 100 in all optimized runs. Phone-terminal total blocking time fell from 5,731 ms to 2,075 ms, but its 46 performance score and approximately 9.2-second simulated LCP remain below target. This is an outstanding mobile renderer/data-delivery optimization, not a solved green score.
+
+### Remaining limits
+
+A first uncached full-universe scan still depends on Yahoo response times and rate limits. The browser still receives full candle histories; a compact board with per-stock history on demand remains a separate follow-up. The phone terminal creates many canvases and DOM cards; cooperative rendering improves responsiveness but does not remove all work. The first popup can incur its deferred module load. These changes do not provide exchange-live tick guarantees.
+
+Layout work follows [web.dev layout-shift guidance](https://web.dev/articles/optimize-cls/); script deferral and task work follow the [Lighthouse unused-JavaScript](https://developer.chrome.com/docs/lighthouse/performance/unused-javascript) and [total blocking time](https://developer.chrome.com/docs/lighthouse/performance/lighthouse-total-blocking-time) guidance.

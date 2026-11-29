@@ -54,6 +54,7 @@ These routes are served by the local Node process. They are not routes on the vi
 | --- | --- | --- |
 | GET | `/health` | Application health JSON. |
 | GET | `/api/yahoo/market` | Latest single-session stock snapshot, revision and status. |
+| GET | `/api/yahoo/overview` | Early full-universe context with first/latest actual candles; not an analyzed setup snapshot. |
 | GET | `/api/yahoo/status` | Scan progress, provider failures, freshness, universe and coverage metadata. |
 | GET | `/api/yahoo/refresh` | Starts/coalesces a background refresh and immediately returns status. |
 
@@ -137,3 +138,11 @@ This is currently a local utility. A hosted, multi-user service would require de
 - `sector-summary.js` owns mean/median, valid-value denominators, majority direction and descending metric ordering. UI colours follow the selected metric; breadth direction stays independent.
 
 The priority table in the README tracks the remaining provider, layout and recording work. A new provider must expose supported fields and units before OI-derived UI is enabled.
+
+## Loading protocol (1.8.1)
+
+`boot.js` applies saved theme and route before first paint, begins the market/overview requests, and preloads terminal resources only for the terminal route. Frame navigation waits until parsing has completed; the parent also checks the frame readiness flag to recover an early ready message. Home leaves the frame unloaded.
+
+The market API remains JSON by default. An `Accept: application/vnd.orderbook.market-v1` request negotiates the versioned OBM1 representation from `market-wire.js`; gzip and `Vary: Accept, Accept-Encoding` preserve negotiation. Every stock and candle is retained. Decode cooperatively yields between stocks. The worker receives start/append/finish messages in small batches, while retaining compatibility with its original single-message request. The parent-to-terminal handoff also uses start/append/finish batches; only a completed revision replaces the displayed market. Computation and ranking rules are unchanged.
+
+`refresh-policy.js` avoids an automatic scan for an already complete closing session on a closed market. Live, stale, partial, failed or unverified-calendar states still refresh; manual refresh remains available. The overview never feeds order-block analysis.

@@ -17,6 +17,9 @@ export class MarketService{
     const stocks=all.filter(s=>s.sessionDate===sessionDate).map(s=>({...s,refreshError:this.failures.get(s.symbol)||null}));
     return {source:'yahoo',revision:this.revision,sessionDate,stocks,status:this.status()};
   }
+  overview(){
+    const data=this.snapshot();return {...data,kind:'overview',stocks:data.stocks.map(s=>({symbol:s.symbol,name:s.name,sector:s.sector,previousClose:s.previousClose,averageDailyMove:s.averageDailyMove,sessionDate:s.sessionDate,source:s.source,bars:s.bars.length>1?[s.bars[0],s.bars.at(-1)]:s.bars}))};
+  }
   status(){
     const latest=[...this.stocks.values()].map(s=>s.sessionDate).sort().at(-1)||null;
     const availableSymbols=new Set([...this.stocks.values()].filter(s=>s.sessionDate===latest).map(s=>s.symbol));const available=availableSymbols.size;const missingSymbols=this.universe.filter(d=>!availableSymbols.has(d[0])).map(d=>d[0]);

@@ -75,3 +75,22 @@ body[data-analyzing=true] #data-status::after{content:'Updating analysis…';mar
 @media(max-width:700px){.conviction-explanation{padding:14px}.conviction-grid{grid-template-columns:minmax(0,1fr);gap:18px}.detail-navigation-position{max-width:150px;font-size:10px}.conviction-points li>div:first-child{flex-wrap:wrap;gap:4px}}
 
 #detail-rule{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.explain-score-link{font-size:11px;white-space:nowrap}.conviction-explanation:focus-visible{outline:2px solid var(--purple);outline-offset:3px}.conviction-explanation{scroll-margin-top:100px}
+
+/* First-paint layout agrees with the selected route before module evaluation. */
+body:not([data-view=terminal]) #terminal-view{display:none!important}body[data-view=home] #home-view{display:block!important}
+.data-status{min-height:48px;align-items:center}body[data-view=terminal] .data-status{min-height:48px}
+.home-heading,.home-loading-heading{min-height:70px}.home-loading-heading{margin-bottom:20px}.home-loading-heading h2{font-size:28px;margin:0 0 12px}
+.home-loading-panel{min-height:420px}.home-loading-breadth{height:140px;border-radius:8px;background:var(--line);opacity:.35}.home-loading-picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.home-loading-picks i{display:block;height:65px;background:var(--line);opacity:.35;border-radius:6px}.home-loading-aside{min-height:180px}
+.home .picks{min-height:260px}.home-loading .loading-placeholder{display:block;width:45%;height:12px}
+:root[data-theme=light]{--green:#087a4d;--amber:#8b5900}
+@media(max-width:720px){.data-status,body[data-view=terminal] .data-status{min-height:64px}.home-heading,.home-loading-heading{min-height:100px}.home-loading-picks{grid-template-columns:1fr}.home-loading-panel{min-height:630px}.home-loading-breadth{height:130px}}
+
+.data-status-details{display:contents}.data-status-message{min-width:0}
+body[data-view=home] #home-view{min-height:calc(100dvh - 120px)}.home-loading{min-height:calc(100dvh - 120px)}.data-status,body[data-view=terminal] .data-status{min-height:56px}body[data-analyzing=true] #data-status::after{content:none}@media(max-width:720px){.data-status,body[data-view=terminal] .data-status{min-height:76px}}
+
+/* Let layout own the viewport: no post-paint iframe measurement/height correction. */
+body[data-view=terminal]{height:100dvh;display:flex;flex-direction:column}
+body[data-view=terminal]>.session-bar,body[data-view=terminal]>.data-status{flex-shrink:0}
+body[data-view=terminal] #workspace{flex:1;min-height:0;display:flex;flex-direction:column}
+body[data-view=terminal] #terminal-view{display:flex;flex:1;min-height:0;position:relative}
+body[data-view=terminal] #source-terminal{flex:1;min-height:0;height:100%!important}

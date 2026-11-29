@@ -195,4 +195,4 @@ Back up browser-local records before substantial changes, then update your check
 git pull --ff-only
 ```
 
-Restart the server after backend changes and refresh the page after frontend changes. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
+Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 1.8.1 needs no new runtime dependencies; its overview and compact-data routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.

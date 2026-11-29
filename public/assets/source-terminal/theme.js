@@ -115,7 +115,7 @@
   var TRIP = new Map();
   function lightOf(r, g, b) {
     var k = r + ',' + g + ',' + b, v = TRIP.get(k);
-    if (!v) { v = LT[k] || onRamp(r, g, b) || onBlend(r, g, b) || invert(r, g, b); if (TRIP.size > 8192) TRIP.clear(); TRIP.set(k, v); }
+    if (!v) { v = LT[k] || onRamp(r, g, b) || onBlend(r, g, b) || invert(r, g, b); if (TRIP.size > 32768) TRIP.delete(TRIP.keys().next().value); TRIP.set(k, v); }
     return v;
   }
   var RX = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.eE+-]+)\s*)?\)$/;
@@ -137,7 +137,7 @@
     var cache = add ? PAINT_ADD : PAINT, r = cache.get(v); if (r !== undefined) return r;
     var p = parse(v.trim()); r = v;
     if (p) { var c = add && whiteish(p) ? GLOW : lightOf(p[0], p[1], p[2]); r = out(c, p[3] * (c[3] || 1)); }
-    if (cache.size > 8192) cache.clear(); cache.set(v, r); return r;
+    if (cache.size > 32768) cache.delete(cache.keys().next().value); cache.set(v, r); return r;
   }
   // gradient stops are mapped when the gradient is first used, once it is known whether it is a glow
   function settle(g, add) {
@@ -164,7 +164,7 @@
     var style = function (v, ctx) { if (typeof v === 'string') return paint(v, additive(ctx)); if (v && v.__stops) settle(v, additive(ctx)); return v; };
     var hook = function (name, fn) {
       var d = Object.getOwnPropertyDescriptor(P, name); if (!d || !d.set) return;
-      Object.defineProperty(P, name, { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) { d.set.call(this, TH.light && !this.canvas.closest('[data-canvas-palette="native"]') ? fn(v, this) : v); } });
+      Object.defineProperty(P, name, { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) { d.set.call(this, TH.light && (this.canvas.__obMappedPalette||!this.canvas.closest('[data-canvas-palette="native"]')) ? fn(v, this) : v); } });
     };
     hook('fillStyle', style); hook('strokeStyle', style); hook('shadowColor', shade);
     hook('globalCompositeOperation', function (v) { return v === 'lighter' ? 'multiply' : v; });
@@ -172,7 +172,7 @@
       var make = P[name]; if (!make) return;
       P[name] = function () {
         var g = make.apply(this, arguments);
-        g.__nativePalette = !!this.canvas.closest('[data-canvas-palette="native"]');
+        g.__nativePalette = !this.canvas.__obMappedPalette && !!this.canvas.closest('[data-canvas-palette="native"]');
         if (TH.light) { g.__stops = []; g.__radial = name === 'createRadialGradient'; }
         return g;
       };

@@ -114,3 +114,9 @@ Conviction is calculated once in `conviction.js` and the same component points t
 Sector mean and median both use member returns versus previous close; the default remains mean, descending. Median uses the midpoint of the middle two values for even member counts. Missing/non-finite returns are excluded from the calculation and the UP/DOWN vote, with their count retained. Normalized strength excludes members without a valid daily-range baseline. The terminal's separate sector labels use mean return from the session open, now stated in its footer.
 
 Stock detail captures the opened list order. Home uses same-side top picks, sector details use their member order, rankings respect the visible sort/filters, liquidity follows volume order, and watchlist follows its displayed order. Terminal details stay on the selected direction in descending quoted-return order. Refreshes skip removed stocks without reordering the remaining context; arrows stop at either boundary.
+
+## Overview and transport
+
+The early overview includes all available eligible stocks with their real first/latest candles and baseline metadata. It supplies provisional market context while full histories load; setups remain pending until the full analysis finishes. It does not fabricate intermediate candles or replace the full-universe scan.
+
+The negotiated compact API is lossless: prices use Float32 only when every value round-trips exactly; otherwise they use Float64. Volumes retain Float64 precision, timestamps use exact deltas with a 64-bit fallback, and additional candle fields survive encoding. The default JSON endpoint remains compatible. Complete closing data can be reused while the market is closed; live polling and refresh rules still follow the exchange calendar.

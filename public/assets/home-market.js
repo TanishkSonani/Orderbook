@@ -266,7 +266,7 @@ export const homeMarket=(function () {
     const cls = ['pick', bear ? 'is-bear' : 'is-bull', ctx.first && 'in', ctx.live && 'live', moved && 'tk'].filter(Boolean).join(' ');
     const ph = ctx.live ? ` style="--ph:${-(Date.now() % 3200)}ms"` : ''; // keeps the live motion in phase across refreshes
     const id = `obg-${side}-${String(p.symbol).replace(/[^A-Za-z0-9]/g, '')}`;
-    return `<a class="${cls}" href="/app/orderblock" data-track="home:pick-${side}" data-sym="${esc(p.symbol)}" aria-label="${esc(label)}"${ph}>
+    return `<a class="${cls}" href="/app/orderblock" data-track="home:pick-${side}" data-sym="${esc(p.symbol)}" title="${esc(label)}"${ph}>
       <span class="lg" aria-hidden="true">${esc(monogram(p))}${logo}<span class="rk num">${String(p.rank).padStart(2, '0')}</span></span>
       <span class="nm"><span class="t1"><b class="tkr">${esc(p.symbol)}</b><span class="pl"><span class="pl-l">${bear ? 'Bearish' : 'Bullish'}</span><span class="pl-s">${bear ? 'Bear' : 'Bull'}</span></span></span>
         <em>${esc([p.name, p.sector].filter(Boolean).join(' · '))}</em>

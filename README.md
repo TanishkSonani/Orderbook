@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.8.0-5B6EF5)
+![Version](https://img.shields.io/badge/version-1.8.1-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -104,7 +104,7 @@ The [screenshot gallery](docs/screenshots/README.md) also includes expanded navi
 
 ## Faster loading in 1.7
 
-A graph-shaped loading skeleton fills progressively with live-rendered content. Theme changes keep the moving effect canvas and particle state running. Market analysis runs off the main thread, Home shows breadth before picks finish ranking, and the terminal paints the flow before its setup cards. Native popup charts warm after visible content; offscreen liquidity charts wait until needed. Compressed responses and smaller fonts reduce transfer size. See [performance measurements and loading behavior](docs/performance.md).
+A graph-shaped loading skeleton fills progressively with live-rendered content. Theme changes keep the moving effect canvas and particle state running. Market analysis runs off the main thread, Home shows breadth before picks finish ranking, and the terminal paints the flow before its setup cards. Native popup charts load on interaction intent; offscreen liquidity charts wait until needed. An early market overview, lossless compact candle transport and smaller fonts reduce loading delays. Stable placeholders reserve layout space; large chart builds yield between tasks. See [performance measurements and loading behavior](docs/performance.md).
 
 ## New in 1.6
 
@@ -146,7 +146,7 @@ npm test
 npm run check
 ```
 
-The current release includes **69 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
+The current release includes **79 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
 
 ```text
 public/              Browser application, styles, fonts and vendored charts
@@ -175,7 +175,7 @@ Planned directions include a broker-backed live feed, derivatives OI/depth, hist
 | Must have | Explain return baselines and sector aggregation; exclude unmeasured returns from breadth. | Shipped in 1.8.0; mean, median and normalized-strength views available |
 | Must have | Preserve dynamic full-F&O membership, explicit coverage, real OHLC, completed-bar setup confirmation and no fabricated loading figures. | Existing safeguards retained |
 | Must have next | Provider contract with explicit capabilities, symbol/expiry/unit validation, per-field provenance and genuine derivatives OI. | Planned; live derivatives features need a validated feed |
-| Must have next | Responsive desktop chart geometry with readable minimum text sizes; compact board API with detailed candles on demand. | Planned; scan coverage must remain complete |
+| Must have next | Responsive desktop chart geometry with readable minimum text sizes; compact board API with detailed candles on demand. | Partly shipped in 1.8.1: early overview and lossless compact full-market transport. Detailed candles on demand and further desktop geometry work remain planned; scan coverage stays complete |
 | Must have next | Persistent real-session recording for rank/setup review and reproducible history. | Planned; no synthetic reconstruction as historical evidence |
 | Good to have | Nifty comparison overlay, optional small-move category and alternate scanner windows. | Planned; keep baselines explicit and choppiness separate from flatness |
 | Good to have | Locally cached logos and an optional distribution-band overview. | Planned |

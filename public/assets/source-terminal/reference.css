@@ -1493,3 +1493,5 @@ body.stacked #obFind{display:none}
 #stage.progressive-build #tickets:empty::before{content:"";position:absolute;left:1368px;top:104px;width:528px;bottom:24px;border:1px solid var(--hair);border-radius:10px;background:repeating-linear-gradient(0deg,var(--panel) 0 60px,var(--hair) 61px,var(--panel) 63px);opacity:.5}
 
 :root #atmo,:root #lyBase,:root #lyLight,:root #lyHalves,:root #lyVig{transition:background-color .18s ease}@media(prefers-reduced-motion:reduce){:root #atmo,:root #lyBase,:root #lyLight,:root #lyHalves,:root #lyVig{transition:none}}
+
+.phquick-reveal{animation:ph-quick-reveal .28s ease-out both}@keyframes ph-quick-reveal{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.phquick-reveal{animation:none}}

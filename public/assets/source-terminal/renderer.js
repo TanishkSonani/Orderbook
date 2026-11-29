@@ -490,7 +490,7 @@ const FONT_TK = "'Barlow Condensed','Arial Narrow','Roboto Condensed',sans-serif
 let ATOMIC_THEME=false;
 const S = { s: 1, dpr: 1, k: 1, Hd: 1080, tx: 1, stacked: false, reduced: false, tier3: true };
 const $ = (sel, root = document) => root.querySelector(sel);
-function el(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
+function el(tag, cls, parent, html) { const e = document.createElement(tag); if(tag==='canvas')e.__obMappedPalette=true; if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
 function css(e, o) { for (const k in o) e.style[k] = typeof o[k] === 'number' && !/opacity|zIndex/.test(k) ? o[k] + 'px' : o[k]; return e; }
 
 /* canvas placed in stage coords; ctx draws in stage coords */
@@ -846,7 +846,14 @@ function drawAxis(M, G, wrap) {
 }
 
 /* ================= plume ================= */
-function drawPlume(M, G, wrap) {
+function drawPlume(M,G,wrap){const phases=plumePhases(M,G,wrap);let step;do{step=phases.next();}while(!step.done);return step.value;}
+async function drawPlumeProgressive(M,G,wrap,isCurrent=()=>true){
+ const phases=plumePhases(M,G,wrap);let start=performance.now(),step;
+ do{if(!isCurrent()){phases.return();return null;}step=phases.next();if(!step.done&&performance.now()-start>6){await new Promise(resolve=>setTimeout(resolve,0));start=performance.now();}}while(!step.done);
+ return step.value;
+}
+function* plumePhases(M, G, wrap) {
+  const pixelScale=S.k;
   warpQ(G);
   const X0 = 60, Y0 = G.T0 - 10, W = 540, H = G.T1 - G.T0 + 40;
   const { cv, ctx } = stageCanvas(wrap, X0, Y0, W, H, 'dimmable clip');
@@ -859,7 +866,7 @@ function drawPlume(M, G, wrap) {
   const crowd = new Float32Array(NC);               // how many names still sit inside the horn
   const hornR = G.hornK * Math.asinh(0.45 / 0.15);  // horn half-height in px
   const prevRow = new Float32Array(M.lanes.length).fill(-1);
-  M.lanes.forEach((s, si) => {
+  for (const [si,s] of M.lanes.entries()) {
     for (let c = 0; c < NC; c++) {
       const pct = s.pctPlume[3 * c + 3]; const yy = G.Q(pct); const r = (yy - T0) / P - 0.5;
       if (Math.abs(yy - yT) < hornR) crowd[c]++;
@@ -871,11 +878,12 @@ function drawPlume(M, G, wrap) {
       if (pr >= 0) { const a = Math.min(pr, r), b = Math.max(pr, r); for (let k = Math.ceil(a) + 1; k < Math.floor(b); k++) if (k >= 0 && k < NR) I[c][k] += 0.12; }
       prevRow[si] = r;
     }
-  });
+    yield;
+  }
   for (let c = 1; c < NC; c++) for (let k = 0; k < NR; k++) I[c][k] = Math.max(I[c][k], 0.88 * I[c - 1][k]);
   // heat to offscreen
-  const heat = document.createElement('canvas'); heat.width = cv.width; heat.height = cv.height;
-  const h = heat.getContext('2d'); h.setTransform(S.k, 0, 0, S.k, -X0 * S.k, -Y0 * S.k);
+  const heat = document.createElement('canvas'); heat.__obMappedPalette=true; heat.width = cv.width; heat.height = cv.height;
+  const h = heat.getContext('2d'); h.setTransform(pixelScale, 0, 0, pixelScale, -X0 * pixelScale, -Y0 * pixelScale);
   // horn envelope (volumetric under-glow): per-column 6th/94th percentile of Q(pct), smoothed.
   {
     const up = [], dn = [];
@@ -921,6 +929,7 @@ function drawPlume(M, G, wrap) {
       h.fillStyle = rgbStr(col, ta * (0.12 + 0.88 * v * v) * 0.84);
       h.fillRect(flowX(c/NC),T0+k*P+(P-cellH)/2,Math.max(.6,flowX((c+1)/NC)-flowX(c/NC)-1),cellH);
     }
+    yield;
   }
   h.save();h.globalCompositeOperation='destination-in';h.fillStyle='#fff';h.beginPath();h.moveTo(66,yT);
   for(let c=0;c<NC;c++){const ys=M.lanes.map(s=>flowY(G,s,s.pctPlume[3*c+3]));h.lineTo(xOfC(c),Math.min(...ys)-P*.5);}
@@ -928,13 +937,13 @@ function drawPlume(M, G, wrap) {
   h.lineTo(66,yT);h.closePath();h.fill();h.restore();
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(heat, 0, 0);
-  const glow = blurCopy(heat, 6 * S.k);
+  const glow = blurCopy(heat, 6 * pixelScale);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.drawImage(glow, 0, 0);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // rack focus (blur left part)
-  const rf = blurCopy(heat, 2 * S.k); const rc = rf.getContext('2d');
+  const rf = blurCopy(heat, 2 * pixelScale); const rc = rf.getContext('2d');
   rc.globalCompositeOperation = 'destination-in';
-  const gx0 = (66 - X0) * S.k, gx1 = (260 - X0) * S.k; const gr = rc.createLinearGradient(gx0, 0, gx1, 0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  const gx0 = (66 - X0) * pixelScale, gx1 = (260 - X0) * pixelScale; const gr = rc.createLinearGradient(gx0, 0, gx1, 0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   rc.fillStyle = gr; rc.fillRect(0, 0, rf.width, rf.height);
   ctx.globalAlpha = 0.9; ctx.drawImage(rf, 0, 0); ctx.globalAlpha = 1;
   ctx.restore();
@@ -976,7 +985,7 @@ function drawPlume(M, G, wrap) {
   if (pb && pb.event) {
     const xs = xOfT(126), y0 = G.Q(-1.1), y1 = G.T1 + 8;
     ctx.save(); const gg = ctx.createLinearGradient(0, y0, 0, y1); gg.addColorStop(0, COL.amber); gg.addColorStop(.5, COL.crash); gg.addColorStop(1, COL.bear);
-    ctx.shadowColor = 'rgba(255,106,77,.9)'; ctx.shadowBlur = 10 * S.k; ctx.fillStyle = gg; ctx.fillRect(xs - 1, y0, 2, y1 - y0);
+    ctx.shadowColor = 'rgba(255,106,77,.9)'; ctx.shadowBlur = 10 * pixelScale; ctx.fillStyle = gg; ctx.fillRect(xs - 1, y0, 2, y1 - y0);
     ctx.fillRect(xs - 1, G.T1 + 3, 590 - xs, 2);
     ctx.restore();
     ctx.fillStyle = 'rgba(255,176,32,.9)'; ctx.font = `700 ${8.5 * S.tx}px ${FONT_NUM}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
@@ -2759,20 +2768,21 @@ function renderStack() {
 }
 async function phBuild(gen,atomic=false) {
   const W = phContentW(), geo = phGeo(W), m = M;
-  const B = { gen, atomic, M: m, W, geo, wide: geo.wide, secs: [], tiers: [], tiles: [], tileBy: {}, bays: [], lens: {}, eventBay: null };
+  const B = { gen, atomic, firstReveal:!PH.initialReady, M: m, W, geo, wide: geo.wide, secs: [], tiers: [], tiles: [], tileBy: {}, bays: [], lens: {}, eventBay: null };
   const holder = el('div', 'phnext'); PH.page.appendChild(holder);
   const body = B.body = el('div', 'phbody' + (geo.wide ? ' wide' : '') + (geo.wide && W < 700 ? ' r3' : ''), holder);   // each body carries its own variant
-  const steps = [phBuildMarket, b => phBuildFlow(b, 0), b => phBuildFlow(b, 1), b => phBuildFlow(b, 2), b => phBuildBranch(b, 1), b => phBuildBays(b, 1), b => phBuildBranch(b, -1), b => { phBuildBays(b, -1); phBuildEvent(b); }, phBuildFoot];
+  const steps = [phBuildMarket, b => phBuildFlow(b, 0), b => phBuildFlow(b, 1), b => phBuildFlow(b, 2), b => phBuildBranch(b, 1), b => phBuildBays(b, 1), b => phBuildBranch(b, -1), async b => { await phBuildBays(b, -1); phBuildEvent(b); }, phBuildFoot];
   B.ms = [];
   for (const step of steps) {
     if (gen !== PH.gen || m !== M || !S.stacked) { phZero(holder); holder.remove(); return; }   // !S.stacked: the frame went to the desktop stage
-    const t0 = performance.now(); step(B); B.ms.push(Math.round(performance.now() - t0));   // PH.buildMs: one task per section
+    const t0 = performance.now(); await step(B); B.ms.push(Math.round(performance.now() - t0));   // PH.buildMs: one task per section
+    if(B.firstReveal&&!B.atomic&&B.ms.length===1){B.cw=W;B.theme=document.documentElement.dataset.theme||'dark';B.body.dataset.renderTheme=B.theme;phSwap(B,holder);}
     if(!atomic)await phYield();
   }
   if (gen !== PH.gen || m !== M || !S.stacked) { phZero(holder); holder.remove(); return; }
   B.cw = W; B.theme = document.documentElement.getAttribute('data-theme') || 'dark';
   B.body.dataset.renderTheme=B.theme;
-  phSwap(B, holder);
+  B.complete=true;phSwap(B, holder);
 }
 /* the swap waits while a finger is down, while the page scrolls (idle ≥150 ms) and while an intro plays */
 function phSwap(B, holder) {
@@ -2785,7 +2795,7 @@ function phSwap(B, holder) {
   const a = first ? phAnchorStored() : B.cw !== PH.cw && PH.idleA && PH.idleA.cw === PH.cw ? PH.idleA.a : phAnchorCapture();
   const shTop = PH.sh.open ? phSheetScrollTop() : 0;
   const old = PH.body;
-  if (old) { old.replaceWith(B.body); phZero(old); } else PH.page.insertBefore(B.body, holder);
+  if (old&&old!==B.body) { old.replaceWith(B.body); phZero(old); } else if(!old) PH.page.insertBefore(B.body, holder);
   holder.remove();
   PH.obs.forEach(o => o.disconnect()); PH.obs = [];
   PH.body = B.body; PH.cw = B.cw; PH.theme = B.theme; PH.wide = B.wide; PH.short = B.geo.short;
@@ -2801,7 +2811,9 @@ function phSwap(B, holder) {
   phApplySel();
   if (PH.sh.open) phSheetRender(true, shTop);
   phOnScroll();
+  if(B.firstReveal){PH.secs.forEach(sec=>{PH.risen.add(sec.key);sec.risen=true;});PH.tiers.forEach(t=>PH.risen.add(phTierKey(t)));PH.body.classList.add('phquick-reveal');}
   PH.onSwap.forEach(f => { try { f(B); } catch (e) { console.warn(e); } });
+  if(B.complete)PH.initialReady=true;
   parent.postMessage({type:'orderbook-terminal-painted'},location.origin);
   PH.swapMs = Math.round(performance.now() - tSwap);
 }
@@ -2960,7 +2972,7 @@ function phBuildFlow(B, phase) {
     B.fl.cvA = draw(() => drawAxis(m, Gp, wrap));
     return;
   }
-  if (phase === 1) { const f = B.fl; f.cvP = draw(() => drawPlume(m, f.Gp, f.wrap)); return; }
+  if (phase === 1) { const f=B.fl;if(B.atomic){f.cvP=draw(()=>drawPlume(m,f.Gp,f.wrap));return;}return draw(()=>drawPlumeProgressive(m,f.Gp,f.wrap,()=>B.gen===PH.gen&&m===M&&S.stacked)).then(canvas=>{f.cvP=canvas;}); }
   const { rec, hd, Gp, padT, yO, box, wrap } = B.fl;
   const X = x => AX + (x - 66) * fx, Y = y => padT + (y - yO) * fx;
   // the bearish window's caption shares the hour row unless it would touch the bold end label
@@ -3157,16 +3169,18 @@ function phLensDraw(L, hi) {
 }
 
 /* ---------------- setup bays: the pick's tile + bridge + reticle + its card ---------------- */
-function phBuildBays(B, side) {
+async function phBuildBays(B, side) {
   const m = B.M, W = B.W, sd = phSd(side), picks = side > 0 ? m.buyPicks : m.sellPicks;
   const rec = B.secs.find(r => r.key === 'branch:' + sd), parent = rec ? rec.el : B.body;
   const hd = phHead(parent, `hd:${sd}:setups`, `<b>${PH_TRI[side]}${side > 0 ? 'BULLISH' : 'BEARISH'} SETUPS</b><span>${picks.length}</span>`, 'set ' + (side > 0 ? 'up' : 'dn'));
   if (rec) rec.setHead = hd;
   const tk = B.wide ? layout(1080, m).tk : null;
-  picks.forEach(s => {
+  for(const s of picks){
+    if(B.gen!==PH.gen)return;
     const bay = phBay(B, parent, s, side, s.pick, tk);
     B.secs.push({ key: `bay:${sd}:${s.pick}`, station: sd, el: bay.el, kind: 'bay', side, pick: s.pick, bay, vis: false, risen: false });
-  });
+    if(!B.atomic)await phYield();
+  }
 }
 function phBay(B, parent, s, side, pick, tk) {
   const m = B.M, W = B.W, sd = phSd(side);
@@ -4939,23 +4953,35 @@ function computeScale(){
 }
 let stageBuildGeneration=0,stageBuilding=false;
 const yieldPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-function stagePhases(){
+async function buildTilesProgressive(model,geometry,root){
+ const current=()=>M===model&&G===geometry;let start=performance.now();const pause=async()=>{if(performance.now()-start>6){await new Promise(resolve=>setTimeout(resolve,0));start=performance.now();}};
+ root.innerHTML='';for(const tile of geometry.tiles){if(!current())return;buildTile(model,tile,root,'stage',true);await pause();}
+ const columns={};for(const tile of geometry.tiles)if(tile.tkFit)(columns[tile.key]??=[]).push(tile);
+ for(const list of Object.values(columns)){const size=Math.min(...list.map(tile=>tile.tkFit.fs));for(const tile of list){tile.tkFit=tickerFit(tile.s.s,size,tile.sp.tkAvail,tile.sp.floor);applyTicker(tile.tkEl,tile.tkFit);}}
+ for(const tile of geometry.tiles){if(!current())return;if(tile.plate)readTilePlate(tile);await pause();}
+ for(const tile of geometry.tiles){if(!current())return;if(tile.plate)finishTile(tile);await pause();}
+}
+async function buildTicketsProgressive(model,geometry,root){
+ root.innerHTML='';for(const ticket of geometry.tickets){if(M!==model||G!==geometry)return;if(ticket.event)buildAnomaly(model,ticket,root,'stage');else buildTicket(model,ticket,root,'stage');await new Promise(resolve=>setTimeout(resolve,0));}
+ for(const ticket of geometry.tickets){if(M!==model||G!==geometry)return;ticket.event?fitAnom(ticket.el):fitTicket(ticket);await new Promise(resolve=>setTimeout(resolve,0));}
+}
+function stagePhases(progressive=false){
  const st=$('#stage'),keep=obFindKeep();FX.hover=null;FX.pinned=null;PH.gen++;
  st.classList.remove('brush');$('#inspector')?.classList.remove('on');
  G=layout(S.Hd,M);G.paletteName=document.documentElement.dataset.theme;css(st,{width:1920,height:S.Hd,left:S.left,top:S.top});st.style.transform='scale('+S.s+')';
  st.classList.toggle('t3off',!S.tier3);st.style.setProperty('--tx',S.tx);st.style.setProperty('--txc',S.crest2?Math.min(S.tx,1.3):Math.min(S.tx,1.08));st.classList.toggle('crest2',!!S.crest2);document.documentElement.style.setProperty('--tx',S.tx);
  return [
   ()=>buildCrest(M,G,$('#crest')),
-  ()=>{const pw=$('#plumeWrap');pw.innerHTML='';pw._lens=null;drawAxis(M,G,pw);drawPlume(M,G,pw);drawWalls(M,G,pw);buildChips(M,G,$('#chips'));const lw=$('#ladderWrap');lw.innerHTML='';lw._lens=null;drawLadder(M,G,lw);drawLens(M,G,lw,null);drawSpine(M,G,lw);buildNodes(M,G,$('#nodes'));performance.mark('orderbook-flow-ready');parent.postMessage({type:'orderbook-terminal-flow-ready'},location.origin);},
-  ()=>buildTiles(M,G,$('#tiles')),
-  ()=>{buildBridges(M,G,$('#bridges'));buildTickets(M,G,$('#tickets'));},
+  progressive?async()=>{const model=M,geometry=G;const pw=$('#plumeWrap');pw.innerHTML='';pw._lens=null;drawAxis(model,geometry,pw);await drawPlumeProgressive(model,geometry,pw,()=>M===model&&G===geometry);if(M!==model||G!==geometry)return;drawWalls(M,G,pw);buildChips(M,G,$('#chips'));const lw=$('#ladderWrap');lw.innerHTML='';lw._lens=null;drawLadder(M,G,lw);drawLens(M,G,lw,null);drawSpine(M,G,lw);buildNodes(M,G,$('#nodes'));performance.mark('orderbook-flow-ready');parent.postMessage({type:'orderbook-terminal-flow-ready'},location.origin);}:()=>{const pw=$('#plumeWrap');pw.innerHTML='';pw._lens=null;drawAxis(M,G,pw);drawPlume(M,G,pw);drawWalls(M,G,pw);buildChips(M,G,$('#chips'));const lw=$('#ladderWrap');lw.innerHTML='';lw._lens=null;drawLadder(M,G,lw);drawLens(M,G,lw,null);drawSpine(M,G,lw);buildNodes(M,G,$('#nodes'));performance.mark('orderbook-flow-ready');parent.postMessage({type:'orderbook-terminal-flow-ready'},location.origin);},
+  progressive?()=>buildTilesProgressive(M,G,$('#tiles')):()=>buildTiles(M,G,$('#tiles')),
+  progressive?async()=>{const model=M,geometry=G;buildBridges(model,geometry,$('#bridges'));await buildTicketsProgressive(model,geometry,$('#tickets'));}:()=>{buildBridges(M,G,$('#bridges'));buildTickets(M,G,$('#tickets'));},
   ()=>{css($('#footer'),{top:S.Hd-21});$('#footer').textContent=FOOT_TXT;afterRender();obFindRestore(keep);parent.postMessage({type:'orderbook-terminal-painted'},location.origin);performance.mark('orderbook-cards-ready');},
  ];
 }
 function renderStage(){stageBuildGeneration++;stageBuilding=false;$('#stage').classList.remove('progressive-build');for(const phase of stagePhases())phase();}
 async function renderStageProgressive(){
- const generation=++stageBuildGeneration;stageBuilding=true;const phases=stagePhases(),st=$('#stage');st.classList.add('progressive-build');
- try{for(let i=0;i<phases.length;i++){if(generation!==stageBuildGeneration)return;phases[i]();st.dataset.renderPhase=String(i);if(i<phases.length-1)await yieldPaint();}if(generation===stageBuildGeneration)finalState();}
+ const generation=++stageBuildGeneration;stageBuilding=true;const phases=stagePhases(true),st=$('#stage');st.classList.add('progressive-build');
+ try{for(let i=0;i<phases.length;i++){if(generation!==stageBuildGeneration)return;await phases[i]();st.dataset.renderPhase=String(i);if(i<phases.length-1)await yieldPaint();}if(generation===stageBuildGeneration)finalState();}
  finally{if(generation===stageBuildGeneration){stageBuilding=false;st.classList.remove('progressive-build');}}
 }
 // Palette changes preserve geometry and fitted text. Rebuilding every card ran

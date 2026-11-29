@@ -1,3 +1,5 @@
+import {encodeMarket,MARKET_MEDIA_TYPE} from './public/assets/market-wire.js';
+import {sendBytes} from './server/http-response.mjs';
 import {createGzip} from 'node:zlib';
 import {acceptsGzip} from './server/http-response.mjs';
 import {sendJson} from './server/http-response.mjs';
@@ -20,8 +22,10 @@ const server = http.createServer(async(req,res)=>{
     if(pathname.startsWith('/api/yahoo/')){
       await market.ready;
       if(pathname==='/api/yahoo/refresh')market.refresh().catch(()=>{});
+      if(pathname==='/api/yahoo/overview'){await sendJson(req,res,market.overview());return;}
       if(!['/api/yahoo/refresh','/api/yahoo/status','/api/yahoo/market'].includes(pathname)){res.writeHead(404);res.end();return;}
-      await sendJson(req,res,pathname==='/api/yahoo/market'?market.snapshot():market.status());return;
+      if(pathname==='/api/yahoo/market'&&String(req.headers.accept||'').includes(MARKET_MEDIA_TYPE)){await sendBytes(req,res,encodeMarket(market.snapshot()),MARKET_MEDIA_TYPE,'Accept, Accept-Encoding');return;}
+      await sendJson(req,res,pathname==='/api/yahoo/market'?market.snapshot():market.status(),pathname==='/api/yahoo/market'?'Accept, Accept-Encoding':'Accept-Encoding');return;
     }
     const relative = pathname==='/' || pathname.startsWith('/app/') ? 'index.html' : pathname.replace(/^\/+/, '');
     const filename = path.resolve(root,relative);
