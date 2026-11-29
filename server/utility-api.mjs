@@ -1,0 +1,53 @@
+import {CredentialStore} from './credential-store.mjs';
+import {validateDerivativeSnapshot} from '../public/assets/derivatives.js';
+import {BoardService} from './board-service.mjs';
+import {DerivativeStore} from './derivative-store.mjs';
+import {BenchmarkService} from './benchmark-service.mjs';
+import {ArtifactStore} from './artifact-store.mjs';
+import {LogoStore} from './logo-store.mjs';
+import {parseExchangeEod,csvFromZip,reconcileEod} from './exchange-archive.mjs';
+import {providerRegistry} from './provider-registry.mjs';
+import {sendJson,sendBytes} from './http-response.mjs';
+import path from 'node:path';
+const fail=(message,status=400)=>Object.assign(Error(message),{status});
+async function body(req,limit=15*1024*1024){return new Promise((resolve,reject)=>{let size=0,parts=[];req.on('data',chunk=>{size+=chunk.length;if(size<=limit)parts.push(chunk);else parts=[];});req.once('end',()=>size>limit?reject(fail('Upload exceeds the permitted size.',413)):resolve(Buffer.concat(parts)));req.once('error',reject);});}
+export function createUtilityApi(market,cacheDir){
+ const credentials=new CredentialStore(path.join(cacheDir,'credentials')),boards=new BoardService(market),derivatives=new DerivativeStore(path.join(cacheDir,'derivatives')),benchmark=new BenchmarkService(cacheDir),archives=new ArtifactStore(path.join(cacheDir,'exchange-eod')),logos=new LogoStore(path.join(cacheDir,'logos'));
+ market.onSnapshot=async snapshot=>{if(!market.recorder)return;const result=await boards.analyze(snapshot);const rankings=result.rows.map(s=>[s.symbol,s.rank,s.score,s.direction==='bullish'?1:-1,s.pick]);return market.recorder.record(snapshot,rankings);};
+ const options=url=>{const q=url.searchParams,result={window:q.get('window')||'day'};if(q.has('asOf'))result.asOf=Number(q.get('asOf'));return result;};
+ const enrich=async board=>{await derivatives.ready;return {...board,derivatives:derivatives.status(),stocks:board.stocks.map(stock=>({...stock,boardToken:board.token,derivatives:stock.analysis.available?derivatives.view(stock.symbol,{start:stock.analysis.start,end:stock.analysis.end}):{futures:{available:false,reason:stock.analysis.reason},accumulation:{available:false,reason:'Analysis window unavailable'},optionChains:[]}}))};};
+ return async(req,res,url)=>{
+  const p=url.pathname,q=url.searchParams;
+  if(!p.startsWith('/api/market/')&&!p.startsWith('/api/sessions')&&!p.startsWith('/api/derivatives/')&&!p.startsWith('/api/archives/')&&!p.startsWith('/api/logos/')&&p!=='/api/providers'&&!p.startsWith('/api/providers/'))return false;
+  try{
+   if(!['GET','HEAD','POST'].includes(req.method))throw fail('Method not allowed',405);
+   const write=['/api/derivatives/import','/api/archives/import','/api/logos/import','/api/providers/kotak-neo/credentials'].includes(p);
+   if(req.method==='POST'){
+    if(!write)throw fail('Method not allowed',405);
+    const origin=req.headers.origin;if(origin&&!['http://localhost:'+url.port,'http://127.0.0.1:'+url.port].includes(origin))throw fail('Use this application origin to import data.',403);
+   }else if(write&&p!=='/api/providers/kotak-neo/credentials')throw fail('Use POST for imports',405);
+   await market.ready;
+   if(p==='/api/providers/kotak-neo/credentials'){if(req.method==='POST'){if(!String(req.headers['content-type']).startsWith('application/json'))throw fail('Use JSON to save credentials',415);const input=JSON.parse((await body(req,8192)).toString('utf8'));await sendJson(req,res,input.clear===true?await credentials.clear():await credentials.save(input.token));}else await sendJson(req,res,await credentials.status());return true;}
+   if(p==='/api/providers'){await derivatives.ready;await sendJson(req,res,{providers:providerRegistry(derivatives.status(),await credentials.status(),market.provider.descriptor),activeCandles:market.providerId,activeCandlesName:market.provider.descriptor.name});return true;}
+   if(p==='/api/market/board'){await sendJson(req,res,await enrich(await boards.board(options(url))));return true;}
+   if(p==='/api/market/flow'){const snapshot=q.has('token')?boards.pinned(q.get('token')):market.snapshot();await sendJson(req,res,await boards.flow(options(url),snapshot));return true;}
+   if(p==='/api/market/stock'){const snapshot=q.has('token')?boards.pinned(q.get('token')):market.snapshot(),stock=await boards.detail(q.get('symbol'),options(url),snapshot);stock.boardToken=q.get('token');stock.derivatives=derivatives.view(stock.symbol,{start:stock.analysis.start??stock.bars[0].time,end:stock.analysis.end??stock.lastCandleAt+60000});await sendJson(req,res,{stock});return true;}
+   if(p==='/api/market/benchmark'){await sendJson(req,res,await benchmark.get({date:q.get('date')||market.snapshot().sessionDate,window:q.get('window')||'day',cutoff:q.has('asOf')?Number(q.get('asOf')):undefined}));return true;}
+   if(p==='/api/sessions'){await market.recorder?.queue;const dates=await market.recorder?.list()||[];await sendJson(req,res,{enabled:!!market.recorder,dates,error:market.recorder?.error});return true;}
+   if(p==='/api/sessions/captures'){if(!market.recorder)throw fail('Recording is disabled',404);await market.recorder.queue;const manifest=await market.recorder.manifest(q.get('date'));await sendJson(req,res,{...manifest,captures:manifest.captures.map(({rankings,...item})=>item)});return true;}
+   if(p==='/api/sessions/ranks'){if(!market.recorder)throw fail('Recording is disabled',404);const manifest=await market.recorder.manifest(q.get('date')),symbol=q.get('symbol');await sendJson(req,res,{symbol,date:manifest.date,points:manifest.captures.map((capture,index)=>({index,asOf:capture.asOf,capturedAt:capture.capturedAt,analysisVersion:capture.analysisVersion,values:capture.rankings?.find(r=>r[0]===symbol)??null})),label:'Recorded Day rankings at actual capture times; missing derived data remains null'});return true;}
+   if(p==='/api/sessions/export'){if(!market.recorder)throw fail('Recording is disabled',404);const index=Number(q.get('index'));if(!Number.isSafeInteger(index)||index<0)throw fail('Invalid capture index');await sendJson(req,res,await market.recorder.replay(q.get('date'),index));return true;}
+   if(p==='/api/sessions/board'){if(!market.recorder)throw fail('Recording is disabled',404);const index=q.has('index')?Number(q.get('index')):Infinity;if(index!==Infinity&&(!Number.isSafeInteger(index)||index<0))throw fail('Invalid capture index');const snapshot=await market.recorder.replay(q.get('date'),index);snapshot.status={...snapshot.status,marketHours:false,session:{state:'recorded',label:'Recorded session '+snapshot.sessionDate}};await sendJson(req,res,await enrich(await boards.board(options(url),snapshot)));return true;}
+   if(p==='/api/derivatives/status'){await derivatives.ready;await sendJson(req,res,derivatives.status());return true;}
+   if(p==='/api/derivatives/import'){if(!String(req.headers['content-type']).startsWith('application/json'))throw fail('Upload JSON snapshots',415);const input=JSON.parse((await body(req)).toString('utf8')),items=Array.isArray(input)?input:[input];const validated=items.map(validateDerivativeSnapshot);for(const item of validated)await derivatives.import(item);await sendJson(req,res,derivatives.status());return true;}
+   if(p==='/api/archives/import'){const bytes=await body(req),csv=String(req.headers['content-type']).includes('zip')?csvFromZip(bytes):bytes.toString('utf8'),data=parseExchangeEod(csv,{oiUnit:q.get('oiUnit'),reference:q.get('reference')}),hash=await archives.save(data);await sendJson(req,res,{hash,date:data.date,rows:data.rows.length,skipped:data.skipped.length,label:data.label});return true;}
+   if(p==='/api/archives/list'){await sendJson(req,res,{items:await archives.list()});return true;}
+   if(p==='/api/archives/reconcile'){const archive=await archives.get(q.get('hash'));await sendJson(req,res,reconcileEod(archive,market.snapshot()));return true;}
+   if(p==='/api/archives/view'){const data=await archives.get(q.get('hash')),symbol=q.get('symbol');await sendJson(req,res,{...data,rows:symbol?data.rows.filter(r=>r.symbol===symbol):data.rows});return true;}
+   if(p==='/api/logos/list'){await sendJson(req,res,{symbols:await logos.list()});return true;}
+   if(p==='/api/logos/import'){const symbol=q.get('symbol');if(!market.universe.some(d=>d[0]===symbol))throw fail('Choose a current F&O symbol');await sendJson(req,res,await logos.save(symbol,await body(req,256*1024)));return true;}
+   if(p.startsWith('/api/logos/')){const symbol=decodeURIComponent(p.slice('/api/logos/'.length));try{const data=await logos.read(symbol);await sendBytes(req,res,data.bytes,data.type);return true;}catch(error){if(error.code==='ENOENT')throw fail('No locally cached logo',404);throw error;}}
+   throw fail('Unknown API route',404);
+  }catch(error){res.writeHead(error.status||400,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(req.method==='HEAD'?undefined:JSON.stringify({error:error.message}));return true;}
+ };
+}

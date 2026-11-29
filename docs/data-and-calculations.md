@@ -89,7 +89,7 @@ The reference product's captured renderer accepts low/high and setup-history val
 
 ## OI-based signals
 
-The Yahoo adapter does not supply derivatives open-interest changes. It therefore displays **LONG SETUP / SHORT SETUP**. `setup-signal.js` supports buildup/covering classifications only when genuine signed OI change is supplied; the current Yahoo pipeline does not supply it.
+Yahoo supplies no derivatives OI. Only validated, complete, time-aligned imports can produce futures buildup and option-chain positioning. Their units, matching contract set, source and timestamps travel with the evidence. The existing OHLCV score weights are unchanged. See the [complete rules and import schema](providers-and-recordings.md).
 
 ## Journal and position sizing
 
@@ -120,3 +120,13 @@ Stock detail captures the opened list order. Home uses same-side top picks, sect
 The early overview includes all available eligible stocks with their real first/latest candles and baseline metadata. It supplies provisional market context while full histories load; setups remain pending until the full analysis finishes. It does not fabricate intermediate candles or replace the full-universe scan.
 
 The negotiated compact API is lossless: prices use Float32 only when every value round-trips exactly; otherwise they use Float64. Volumes retain Float64 precision, timestamps use exact deltas with a 64-bit fallback, and additional candle fields survive encoding. The default JSON endpoint remains compatible. Complete closing data can be reused while the market is closed; live polling and refresh rules still follow the exchange calendar.
+
+## Analysis windows and visual comparisons (2.0.0)
+
+Day flow starts at the actual exchange-session opening candle's open. Missing opening candles make that baseline unavailable. Hour and 15-minute windows use the close immediately before the window, every intervening minute, and a common latest timestamp across stocks. Rows lacking that history remain in the scanned universe but are excluded from the selected window's ranking. No missing prices are interpolated into analysis. Quoted daily percentages continue to use previous close.
+
+Alternate windows change return, efficiency and ranking inputs while structural order-block detection retains the full session's completed five-minute candles. A displayed candle interval is a separate control. Nifty 50 uses the identical selected time window and baseline convention; no line is fabricated for missing/mismatched data. Genuine benchmark histories are cached per session.
+
+FLAT means the absolute selected-window return is within a configurable threshold (default 0.1%). It is independent of CHOPPY, which describes directional efficiency. The distribution band shows the 10th–90th percentile of aligned constituent returns; it is not a confidence interval. Sector labels show constituent counts and mean/median selected-window return; Home UP/DOWN still follows constituent majority versus previous close. Full-universe calculations are retained when visual emphasis changes. Dense SVG paths sample actual closes for display; hover/detail charts fetch original candles.
+
+The initial board is already analyzed by a server worker. Summary candle arrays are explicitly marked and cannot be treated as full OHLCV history. Flow is requested separately, and popup/detail/liquidity histories are fetched on intent. Browser-side sample/file imports retain the same analysis engine.

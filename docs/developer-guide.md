@@ -127,7 +127,6 @@ Do not label OHLCV-derived estimates as actual depth, aggressor flow or OI. Cash
 2. Run tests and syntax checks.
 3. Verify affected product flows and update docs/screenshots when their behavior changes.
 4. Keep `.cache/`, `.backups/`, raw research captures, personal exports, tokens and generated reports out of commits.
-5. Retain third-party license files and visible chart attribution.
 
 This is currently a local utility. A hosted, multi-user service would require deliberate authentication, authorization, persistent storage and operational design; changing the bind address alone is not such an implementation.
 
@@ -137,7 +136,7 @@ This is currently a local utility. A hosted, multi-user service would require de
 - `public/assets/detail-navigation.js` captures symbol order at opening and resolves it against the latest snapshot. It never wraps into a different context or re-sorts an open detail on a minute update.
 - `sector-summary.js` owns mean/median, valid-value denominators, majority direction and descending metric ordering. UI colours follow the selected metric; breadth direction stays independent.
 
-The priority table in the README tracks the remaining provider, layout and recording work. A new provider must expose supported fields and units before OI-derived UI is enabled.
+The additions table in the README tracks the available provider, layout and recording work. A new provider must expose supported fields and units before OI-derived UI is enabled.
 
 ## Loading protocol (1.8.1)
 
@@ -154,3 +153,11 @@ The market API remains JSON by default. An `Accept: application/vnd.orderbook.ma
 The phone renderer publishes its Market section first. Its deferred-section record owns an intersection observer, a start gate and a completion promise. Scrolling into the reserved remainder starts the full build; station, pick and jump actions await that same completion. The full stock model is already analyzed, so deferred DOM/canvas creation does not reduce scan coverage. Tier/card construction yields between tiles. Theme/data/layout changes cancel the previous record; desktop switches release it. The normal full-page path remains available without IntersectionObserver.
 
 Native chart failures clear the skeleton and expose Retry chart. The module loader resets failed promises and uses a fresh entry-module URL on retry. A removed controller does not create a late chart.
+
+## Board and evidence platform (2.0.0)
+
+[Providers and recordings](providers-and-recordings.md) documents the public API, token handling, file formats and storage. BoardService uses a Node worker to analyze all available eligible stocks. Board tokens pin exact provider snapshots; flow and stock detail requests consume that token. SessionStore records compressed, integrity-checked deltas and capture-time Day ranks. DerivativeStore never manufactures OI from candle volume. The active provider's ID isolates caches and is preserved in status and snapshots.
+
+The default responsive terminal uses CSS grid and viewport SVG coordinates. Classic loads its older renderer only when selected and currently supports Day. The native layout hides unused legacy effects before first paint and coalesces drawing requests. Theme variables update existing SVG paths; popup/detail charts keep their own interval and viewport. Optional raster logos remain local.
+
+Run npm run check to validate every browser/server/test/script module; npm test uses temporary directories and deterministic fixtures. No credentials or real OI imports belong in tests. All private caches and runtime ownership metadata remain ignored.

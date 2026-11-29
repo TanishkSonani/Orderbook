@@ -1,6 +1,6 @@
 # Product screenshot gallery
 
-These are screenshots of the current local application, captured with an isolated browser profile. Market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
+The terminal, Home and detail screenshots were refreshed for 2.0.0; unchanged journal, watchlist and sector panels retain earlier captures. Images use isolated browser profiles. Market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
 
 Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some panels are captured at their full content height. Journal entries and the example trading results are **fictional documentation data**, not personal trades or performance claims.
 
@@ -91,3 +91,7 @@ The detail view separates weighted conviction points from setup eligibility and 
 ![Conviction contributions and setup evidence in light mode](ranking-explanation-light.png)
 
 <img src="ranking-explanation-phone.png" alt="Why this rank on a phone, below the sticky navigation" width="320">
+
+## Provider Settings
+
+![Local token field, provider capabilities and validated import controls](settings-light.png)

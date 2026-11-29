@@ -1,6 +1,2 @@
-// Buildup/covering requires a genuine OI change. OHLCV alone cannot distinguish them.
-export function setupSignal(stock){
- const oi=stock.oiChange,price=stock.change;
- if(typeof oi==='number'&&Number.isFinite(oi)&&oi!==0&&price!==0){return {label:price>0?(oi>0?'LONG BUILD-UP':'SHORT COVERING'):(oi>0?'SHORT BUILD-UP':'LONG UNWINDING'),supported:true,description:'Price and supplied open-interest change'};}
- return {label:stock.direction==='bullish'?'LONG SETUP':'SHORT SETUP',supported:false,description:'OHLCV setup; futures open-interest change is unavailable, so buildup/covering is unconfirmed'};
-}
+// Only validated, timestamp-aligned futures evidence can name a buildup signal.
+export function setupSignal(stock){const oi=stock.derivatives?.futures;if(oi?.available&&['LONG BUILD-UP','SHORT BUILD-UP','SHORT COVERING','LONG UNWINDING'].includes(oi.label))return {label:oi.label,supported:true,description:'Imported matching-window futures price and aggregate OI; not a weighted score input'};return {label:stock.direction==='bullish'?'LONG SETUP':'SHORT SETUP',supported:false,description:oi?.reason||'Matching futures OI is unavailable; OHLCV cannot confirm buildup/covering'};}

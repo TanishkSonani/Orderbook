@@ -64,7 +64,8 @@ export function analyzeStock(stock,end=Infinity){
   if(!bars.length)return null;
   const first=bars[0],last=bars.at(-1), previousClose=stock.previousClose||first.open;
   const change=(last.close/previousClose-1)*100;
-  const net=last.close-first.open;
+  const analysisOpen=Number.isFinite(stock.analysisBaseline)?stock.analysisBaseline:first.open;
+  const net=last.close-analysisOpen;
   const direction=net>=0?'bullish':'bearish';
   const window=bars.slice(-45);
   const distance=sum(window.slice(1).map((b,i)=>Math.abs(b.close-window[i].close)));
@@ -75,8 +76,8 @@ export function analyzeStock(stock,end=Infinity){
   const alignment=direction==='bullish'?last.close>=vwap:last.close<=vwap;
   const normalizedMove=Math.abs(net)/(Math.max(atr,previousClose*.001)||last.close*.005);
 
-  const positiveExcursion=Math.max(...bars.map(b=>b.high))-first.open;
-  const negativeExcursion=first.open-Math.min(...bars.map(b=>b.low));
+  const positiveExcursion=Math.max(...bars.map(b=>b.high))-analysisOpen;
+  const negativeExcursion=analysisOpen-Math.min(...bars.map(b=>b.low));
   const hasBaseline=Number.isFinite(stock.averageDailyMove)&&stock.averageDailyMove>0;
   const directionalStrength=hasBaseline?net/stock.averageDailyMove:null;
   const choppy=hasBaseline?Math.max(positiveExcursion,negativeExcursion)<=2*Math.max(.000001,Math.min(positiveExcursion,negativeExcursion)):efficiency<.18 || Math.abs(net)<atr*.7;
@@ -96,7 +97,7 @@ export function rankStocks(stocks,end=Infinity){
 }
 export function rankAnalyzedStocks(analyzed){
   for(const direction of ['bullish','bearish']){
-    const sorted=analyzed.filter(s=>s.direction===direction&&!s.choppy).sort((a,b)=>a.directionalStrength!=null&&b.directionalStrength!=null?Math.abs(b.directionalStrength)-Math.abs(a.directionalStrength):b.score-a.score||b.strength-a.strength);
+    const sorted=analyzed.filter(s=>s.direction===direction&&!s.choppy&&s.analysis?.available!==false).sort((a,b)=>a.directionalStrength!=null&&b.directionalStrength!=null?Math.abs(b.directionalStrength)-Math.abs(a.directionalStrength):b.score-a.score||b.strength-a.strength);
     const sectors=new Map();let picks=0;
     sorted.forEach((s,i)=>{s.rank=i+1;if(picks<3&&!s.eventRisk&&s.zone&&(sectors.get(s.sector)||0)<2){s.pick=true;picks++;sectors.set(s.sector,(sectors.get(s.sector)||0)+1);}});
   }

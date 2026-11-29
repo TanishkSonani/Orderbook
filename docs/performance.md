@@ -90,3 +90,22 @@ Using the same clean Edge/Lighthouse setup and simulated mobile throttling as th
 The wider check scored Home 95 desktop / 87 mobile and Terminal 95 desktop. Home differences from the previous single-run audit are within local-run variation and are not attributed to the skeleton styling. Process-family CPU time, peak memory and interaction-stage Lighthouse scores were not measured; fewer initial canvases do not prove a reduction in every later interaction cost.
 
 Verification includes pending-provider navigation, first-paint skeletons on all six additional routes, local forms independent of Yahoo, 218 final ranking rows, natural phone scrolling, station navigation, six complete hero cards, theme changes while sections wait, desktop resizing during an unfinished phone build, navigation after cancellation, reduced-motion styling, unavailable data and failed/retried chart modules. Unit tests cover the loading-state boundaries. Mobile rendering and full-history delivery remain opportunities for further optimization; this release does not claim a green mobile performance score.
+
+## Summary-first board and responsive renderer (2.0.0)
+
+The default renderer now uses viewport-derived CSS grid and SVG geometry. Classic remains selectable and its renderer is no longer preloaded for Responsive. Unused legacy canvas effects are hidden before first paint. Draw requests coalesce into animation frames; dense flow paths sample real closes for display without reducing backend scan coverage. Charts and hero minis outside the viewport wait for visibility. Theme changes retain existing SVG paths. Popup hover has a short intent delay to avoid requesting a history for every stock crossed by the pointer.
+
+Server workers calculate every available eligible stock. Home consumes analyzed summaries and a small set of actual pick candles; Terminal fetches flow separately. Popup/detail/liquidity fetch original one-minute history on intent with a bounded token/symbol cache. On the documented 218-stock cached session, gzip sizes were about 190 KB for board JSON and 253 KB for flow, versus 1.38 MB for the full JSON market response. The legacy lossless compact route remains available. These sizes describe this snapshot, not guaranteed future payloads.
+
+Final local Lighthouse runs used clean Edge, the original simulated throttling, a five-second post-load wait and actual cached Yahoo data. These are single-run observations:
+
+| Page | Performance | LCP | Total blocking time | CLS |
+| --- | --- | --- | --- | --- |
+| Home desktop | 99 | 0.87 s | 0 ms | 0.0051 |
+| Terminal desktop | 97 | 1.27 s | 40 ms | 0.0047 |
+| Home mobile | 78 | 3.93 s | 314 ms | 0.0424 |
+| Terminal mobile | 64 | 5.72 s | 475 ms | 0.0088 |
+
+Accessibility, best practices and SEO were 100 in all four runs. Mobile performance is not green and is not an improvement over every previous release/run: the earlier deferred Classic phone view measured 67, while it displayed different initial chart content. Remaining costs include initial application work, responsive chart construction and dense SVG painting. No production latency, live-market throughput or real-device frame-rate guarantee is implied.
+
+Browser verification covers the 218-stock chart, six desktop connections, theme node identity, 390/412/1350/1920 widths without horizontal overflow, Classic/Responsive switching, compact status details, token save/remove, recorded capture review and matched-window unavailability. A browser-only derivatives fixture verified PCR/profile/option overlays without being stored as market data. Original one-minute histories and score calculations remain intact.

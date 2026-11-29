@@ -27,6 +27,7 @@
   });
   if (mq) { var sys = function () { if (chosen() === 'system') set(resolve(), true); }; if (mq.addEventListener) mq.addEventListener('change', sys); else if (mq.addListener) mq.addListener(sys); }
 
+  var legacyInstalled=false;function installLegacyPalette(){if(legacyInstalled)return;legacyInstalled=true;
   /* ---- dark design colour -> light colour. [r, g, b, alpha factor] ---- */
   var LT = {
     '0,0,0': [0, 0, 0],                                                   // alpha masks stay masks
@@ -183,4 +184,7 @@
       return addStop.call(this, o, TH.light ? paint(c, false) : c);
     };
   }
+  }
+  window.addEventListener('orderbook-layout-change',function(){if(!window.OrderbookNative?.active)installLegacyPalette();});
+  if(!root.classList.contains('native-terminal-active'))installLegacyPalette();
 })();

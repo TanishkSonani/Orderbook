@@ -1,3 +1,4 @@
+import {createUtilityApi} from './server/utility-api.mjs';
 import {encodeMarket,MARKET_MEDIA_TYPE} from './public/assets/market-wire.js';
 import {sendBytes} from './server/http-response.mjs';
 import {createGzip} from 'node:zlib';
@@ -11,10 +12,14 @@ import {fileURLToPath} from 'node:url';
 import {MarketService} from './server/market-service.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+try{process.loadEnvFile(path.join(root,'..','.env'));}catch(error){if(error.code!=='ENOENT')console.warn('Local .env could not be loaded; check its format.');}
 const port = Number(process.env.PORT || 5173);
-const market=new MarketService({cacheDir:path.join(root,'..','.cache')});
+const market=new MarketService({cacheDir:path.join(root,'..','.cache'),recording:process.env.ORDERBOOK_RECORDING!=='0'});
+const utilityApi=createUtilityApi(market,path.join(root,'..','.cache'));
+
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8'};
 const server = http.createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://127.0.0.1:'+port);if(await utilityApi(req,res,url))return;
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});res.end();return;}
   try{
     const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);

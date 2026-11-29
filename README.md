@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.8.2-5B6EF5)
+![Version](https://img.shields.io/badge/version-2.0.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -135,7 +135,7 @@ The first scan needs internet access and may take a few minutes. Later starts sh
 - **Analytics:** independently implemented calculations from the loaded candles. The exact private formulas of the visual reference product have not been recovered.
 - **Order blocks:** completed five-minute structure breaks with a volume filter, using the last opposite candle's wick range. The [calculation guide](docs/data-and-calculations.md#order-block-detection) describes the complete rule.
 - **Scope:** cash-equity candles for F&O-eligible stock underlyings. This is **not** every futures/options contract, the entire cash market, tick-by-tick exchange data, actual depth or verified institutional order flow.
-- **OI signals:** Yahoo does not provide derivatives open-interest changes through this adapter. Cards therefore show **LONG SETUP / SHORT SETUP**, rather than inventing buildup or covering signals.
+- **OI signals:** Yahoo supplies no derivatives OI. Validated file imports can add matching-window futures buildup, rollover checks, option positioning/PCR and separate OI accumulation ranges. Missing inputs remain unavailable. [Provider and import guide](docs/providers-and-recordings.md).
 
 ## For developers
 
@@ -146,7 +146,7 @@ npm test
 npm run check
 ```
 
-The current release includes **84 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
+The current release includes **106 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
 
 ```text
 public/              Browser application, styles, fonts and vendored charts
@@ -164,21 +164,22 @@ Read the [developer guide](docs/developer-guide.md) for architecture, API contra
 
 Journal entries, watchlists and preferences are stored in the current browser. Imported market data lasts for the current tab session. There is no cloud sync, authentication, billing or order execution. The server binds to `127.0.0.1`; publishing this repository does not deploy the application.
 
-Planned directions include a broker-backed live feed, derivatives OI/depth, historical storage and server-backed journal persistence. **Kotak Neo is not integrated in this release.**
+Kotak Neo is available as a future-provider preference with token entry in Settings. Its live adapter is not activated. Genuine OI features currently use validated file imports; live derivatives, exchange depth, cloud journal persistence and broker execution remain outside this release.
 
-## Utility priorities
+## Utility additions in 2.0.0
 
-| Priority | UI and logic work | Status |
-| --- | --- | --- |
-| Must have | Explain conviction with the actual score contributions, rank basis, pick exclusions and unavailable evidence. | Shipped in 1.8.0 |
-| Must have | Keep stock detail navigation in the opened board/sector order, stable across refreshes, with clear boundaries. | Shipped in 1.8.0 |
-| Must have | Explain return baselines and sector aggregation; exclude unmeasured returns from breadth. | Shipped in 1.8.0; mean, median and normalized-strength views available |
-| Must have | Preserve dynamic full-F&O membership, explicit coverage, real OHLC, completed-bar setup confirmation and no fabricated loading figures. | Existing safeguards retained |
-| Must have next | Provider contract with explicit capabilities, symbol/expiry/unit validation, per-field provenance and genuine derivatives OI. | Planned; live derivatives features need a validated feed |
-| Must have next | Responsive desktop chart geometry with readable minimum text sizes; compact board API with detailed candles on demand. | Partly shipped in 1.8.1: early overview and lossless compact full-market transport. Phone chart sections load on visibility/intent in 1.8.2. Detailed candles on demand and further desktop geometry work remain planned; scan coverage stays complete |
-| Must have next | Persistent real-session recording for rank/setup review and reproducible history. | Planned; no synthetic reconstruction as historical evidence |
-| Good to have | Nifty comparison overlay, optional small-move category and alternate scanner windows. | Planned; keep baselines explicit and choppiness separate from flatness |
-| Good to have | Locally cached logos and an optional distribution-band overview. | Planned |
-| Good to have | Exchange EOD reconciliation and historical derivatives statistics. | Planned; EOD archives cannot supply real intraday paths |
+| Addition | What is available |
+| --- | --- |
+| Responsive terminal | Actual viewport geometry, readable sector chips, six setup cards, side-separated connections and an optional Classic layout. |
+| Explainable analysis | Conviction factors, exclusions, missing inputs and contextual stock navigation with persistent chart intervals. |
+| Analysis windows | Day / Last hour / Last 15 minutes, with aligned baselines and explicit insufficient-history states. Structural zones retain full-session context. |
+| Nifty comparison | Optional Nifty 50 return overlay using the same time window and return baseline. |
+| Market context | Sector constituent counts, mean/median options, independent majority-based UP/DOWN, optional FLAT and distribution/sector emphasis. |
+| Providers and derivatives | Capability contract, provider diagnostics, validated OI imports, matching-month aggregation, buildup, option OI levels/profiles/PCR and separate OI accumulation ranges. |
+| Session review | Persistent real-capture recording, replay, Day rank history and export. |
+| Exchange archives | Free report CSV/ZIP imports, EOD review/export and same-session cash-close reconciliation. |
+| Smaller initial requests | Backend scans every available F&O stock; board summaries arrive before flow and detailed stock candles. |
+| Optional company identity | Locally cached raster logos with immediate monogram fallback. |
+| Settings and status | Local Kotak token save/remove, future-provider readiness and a compact data-status popover instead of a repeated banner. |
 
-OI accumulation zones and option-chain levels will be labelled separately from structural order blocks and candle-derived profiles. The priorities are independently implemented in the existing application; the comparison repository's code and brand assets are not bundled.
+See [setup](setup.md), [provider/import formats](docs/providers-and-recordings.md) and [calculation rules](docs/data-and-calculations.md). No genuine OI captures are bundled; these panels stay unavailable until valid actual captures are imported. OI evidence remains separate from structural order blocks and candle-derived profiles. Source origin is not authenticated by schema validation.

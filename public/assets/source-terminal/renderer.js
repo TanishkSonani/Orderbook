@@ -340,7 +340,7 @@ let PEEK = null;
 function obPeekBoot() {
   const R = document.documentElement, st = $('#stage'), i = $('#inspector');
   R.classList.add('peek'); st.classList.remove('pre');
-  try { M = buildModel(OBF_FEED.data);
+  try { if(!window.OrderbookNative?.active)M = buildModel(OBF_FEED.data);
     C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5)); } catch (e) { console.warn('model failed', e); return; }
   S.s = 1; S.tx = 1; S.stacked = false; S.dpr = Math.min(2, window.devicePixelRatio || 1); S.k = S.dpr;
   R.style.setProperty('--tx', 1); st.style.setProperty('--tx', 1);
@@ -377,7 +377,7 @@ function applyYahooModel(M) {
       if(i!==seen){const b=bars[i];pv+=(b.high+b.low+b.close)/3*b.volume;vol+=b.volume;vw=vol?pv/vol:b.close;seen=i;}
       const b=bars[i];s.O[t]=b.open;s.H[t]=b.high;s.Lo[t]=b.low;s.C[t]=s.P[t]=b.close;s.V[t]=b.volume;s.pct[t]=(b.close/a.previousClose-1)*100;s.vwap[t]=vw;
     }
-    s.pct=window.OrderbookUI.flowPath(bars,NT);s.flowChange=s.pct[NT];s.pctRaw=Float64Array.from(s.pct);s.pctPlume=Float64Array.from(s.pct);s.base=a.previousClose;s.pts=a.changeValue;
+    s.pct=window.OrderbookUI.flowPath(bars,NT,a.flow);s.flowChange=s.pct[NT];s.pctRaw=Float64Array.from(s.pct);s.pctPlume=Float64Array.from(s.pct);s.base=a.previousClose;s.pts=a.changeValue;
     s.dayH=a.high;s.dayL=a.low;s.vwapEnd=a.vwap;s.volTot=a.volume;s.conv=a.score;s.rank=a.rank;s.ATR=a.atr;s.L=a.zone?obLevels(s.x):null;
     const span=Math.max(60000,last.time-origin+60000);s.ub=s.ubPlume=a.zone?clamp((a.zone.time-origin)/span,0,1):0;s.ubPlumeEnd=a.zone?clamp(((a.zone.confirmedTime??a.zone.time)-origin)/span,0,1):0;s.secChg=M.secMap[s.sec]?.chg||0;s.vwapHold=a.direction==='bullish'?a.price>=a.vwap:a.price<=a.vwap;
     s.oi=0;s.delta=0;s.signal=window.OrderbookUI.setupSignal(a);s.bu=s.signal.label;s.pips=[!!a.zone,!a.choppy,a.direction==='bullish'?a.price>a.vwap:a.price<a.vwap,a.relativeVolume>1,a.efficiency>.45];
@@ -2469,6 +2469,7 @@ function setBrush(h,e){
   applyBrush(h, e);
 }
 function applyBrush(h, e) {
+  if(!M||window.OrderbookNative?.active)return;
   const st = $('#stage'); clearLit(); hideInspector(); obPulseMark(h);
   if (!h) { drawLens(M, G, $('#ladderWrap'), null); return; }
   st.classList.add('brush');
@@ -4855,6 +4856,7 @@ function obFindClose() {
 }
 // opened by a key or by the page around the frame; the phone layout opens its own stock list with the field ready
 function obFindOpen() {
+  if(window.OrderbookNative?.active)return;
   if (OB_PEEK || !M) return;
   if (S.stacked) {
     if (typeof phOpenList !== 'function' || !PH.root) return;
@@ -5019,6 +5021,7 @@ function repaintStageTheme(){
   FX.sprites={1:glowSprite(SC[1],5),'-1':glowSprite(SC[-1],5),w:glowSprite('232,241,255',6),a:glowSprite('255,176,32',5)};obPulseDraw(1);
   const brush=FX.pinned||FX.hover;if(brush)applyBrush(brush);
 }
+function nativeView(){if(!window.OrderbookNative?.active){window.OrderbookNative?.dispose();return false;}PH.deferred?.cancel();PH.deferred=null;PH.gen++;stageBuildGeneration++;stageBuilding=false;FX.running=false;FX.show=false;S.stacked=false;if(PULSE)PULSE.off=true;M=null;window.OrderbookNative.render(OBF_FEED.raw,OBF_FEED.data.meta);return true;}
 function boot() {
   if (OB_PEEK) { obPeekBoot(); return; }
   try {
@@ -5032,13 +5035,14 @@ function boot() {
     if (!window.innerWidth || !window.innerHeight) return;   // no size yet: the resize handler starts it
     started = true; computeScale(); document.body.classList.toggle('stacked', S.stacked); document.documentElement.classList.toggle('stacked', S.stacked);
     try {
+      if(nativeView())return;
       if (S.stacked) { if (typeof renderStack === 'function') renderStack(); }
       else renderStageProgressive().catch(e=>{stageBuilding=false;console.warn('render failed',e);rerender();});
     } catch (e) { console.warn('render failed', e); }
   };
   requestAnimationFrame(go);
   if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(lateFonts);
-  window.addEventListener('orderbook-theme-change', () => { ATOMIC_THEME=true;try{if(started&&!S.stacked&&G&&!FX.show&&!stageBuilding)repaintStageTheme();else if(started)rerender(true);else go();}finally{ATOMIC_THEME=false;} });
+  window.addEventListener('orderbook-theme-change', () => {if(window.OrderbookNative?.active)return; ATOMIC_THEME=true;try{if(started&&!S.stacked&&G&&!FX.show&&!stageBuilding)repaintStageTheme();else if(started)rerender(true);else go();}finally{ATOMIC_THEME=false;} });
   let to = null; window.addEventListener('resize', () => { clearTimeout(to); to = setTimeout(() => { if (started) rerender(true); else go(); }, 120); });
 }
 let LATE_FONTS = false;
@@ -5047,7 +5051,10 @@ function lateFonts() {
   const doIt = () => { if (FX.show||stageBuilding) { setTimeout(doIt, 300); return; } rerender(); };
   doIt();
 }
+window.addEventListener('orderbook-layout-change',()=>rerender(true));
 function rerender(resize) {
+  if(nativeView())return;
+  if(!M)M=buildModel(OBF_FEED.data);
   if (!window.innerWidth || !window.innerHeight) return;   // hidden / unsized frame: the next resize renders
   const was = S.stacked; computeScale();
   if (resize && was && S.stacked && typeof phKeep === 'function' && phKeep()) return;   // phone: same width and theme, nothing to rebuild
@@ -5057,9 +5064,9 @@ function rerender(resize) {
     else { renderStage(); if (typeof settleShow === 'function') settleShow(); }
   } catch (e) { console.warn('rerender failed', e); }
 }
-OBF_FEED.onUpdate = function (d) { if (FX.show) { setTimeout(() => { if (OBF_FEED.data === d) OBF_FEED.onUpdate(d); }, 300); return; }
+OBF_FEED.onUpdate = function (d) {if(nativeView())return; if (FX.show) { setTimeout(() => { if (OBF_FEED.data === d) OBF_FEED.onUpdate(d); }, 300); return; }
   let m2; try { m2 = buildModel(d); } catch (e) { console.warn('model failed', e); return; } M = m2; C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5)); if (OB_PEEK) { if (PEEK) obPeek(PEEK); } else rerender(); };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G&&!S.stacked&&!FX.running){FX.running=true;FX.last=0;requestAnimationFrame(fxLoop);}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!window.OrderbookNative?.active&&G&&!S.stacked&&!FX.running){FX.running=true;FX.last=0;requestAnimationFrame(fxLoop);}});
 OBF_FEED.ready.then(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot(); });
 
 })();

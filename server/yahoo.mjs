@@ -5,7 +5,7 @@ export const sessionDate=time=>new Date(time+IST_OFFSET).toISOString().slice(0,1
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 export class YahooDataError extends Error{constructor(message,status=502){super(message);this.name='YahooDataError';this.status=status;}}
 export async function fetchYahooChart(symbol,{interval='1m',range='5d',fetchImpl=fetch}={}){
-  if(!/^[A-Z0-9&._-]{1,35}$/.test(symbol))throw new YahooDataError('Invalid Yahoo symbol',400);
+  if(symbol!=='^NSEI'&&!/^[A-Z0-9&._-]{1,35}$/.test(symbol))throw new YahooDataError('Invalid Yahoo symbol',400);
   const url=new URL('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol));url.searchParams.set('interval',interval);url.searchParams.set('range',range);url.searchParams.set('includePrePost','false');url.searchParams.set('events','div,splits');
   const response=await fetchImpl(url,{headers:{'User-Agent':'OrderBook-Local/1.1 (personal market analysis)','Accept':'application/json'},signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw new YahooDataError(response.status===429?'Yahoo Finance rate limit reached. Refresh is paused for 2 minutes.':`Yahoo Finance returned HTTP ${response.status} for ${symbol}.`,response.status);

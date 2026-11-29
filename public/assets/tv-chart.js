@@ -10,16 +10,16 @@ const number=value=>formatNumber(value);
 function colors(){const light=document.documentElement.dataset.theme==='light';return {light,background:light?'#ffffff':'#0b1015',text:light?'#5b687a':'#748092',grid:light?'#e9edf1':'#161f27',green:light?'#009c6d':'#00e79a',red:light?'#d93156':'#ff426a',grey:light?'#8794a1':'#657384',gold:light?'#ab7300':'#ffc345',white:light?'#182b35':'#e4f8ef',blue:light?'#5277bf':'#5f86c1'};}
 
 class SetupPrimitive{
-  constructor(){this.stock=null;this.bars=[];this.shown=true;this.views=[{zOrder:()=> 'bottom',renderer:()=>({draw:target=>this.draw(target,false)})},{zOrder:()=> 'top',renderer:()=>({draw:target=>this.draw(target,true)})}];}
+  constructor(){this.stock=null;this.bars=[];this.shown=true;this.optionLevels=[];this.views=[{zOrder:()=> 'bottom',renderer:()=>({draw:target=>this.draw(target,false)})},{zOrder:()=> 'top',renderer:()=>({draw:target=>this.draw(target,true)})}];}
   attached({chart,series,requestUpdate}){this.chart=chart;this.series=series;this.requestUpdate=requestUpdate;}
   detached(){this.chart=null;this.series=null;this.requestUpdate=null;}
   paneViews(){return this.views;}
   autoscaleInfo(){
-    if(!this.shown||!this.stock?.zone)return null;
-    const s=this.stock,levels=[s.zone.low,s.zone.high,s.zoneLevel,s.stop,s.target1,s.target2,...s.ladder.map(l=>l.price)].filter(Number.isFinite);
+    if(!this.stock)return null;
+    const s=this.stock,levels=[...(this.shown&&s.zone?[s.zone.low,s.zone.high,s.zoneLevel,s.stop,s.target1,s.target2,...s.ladder.map(l=>l.price)]:[]),...this.optionLevels.map(l=>l.price)].filter(Number.isFinite);
     return levels.length?{priceRange:{minValue:Math.min(...levels),maxValue:Math.max(...levels)}}:null;
   }
-  update(stock,bars,shown){this.stock=stock;this.bars=bars;this.shown=shown;this.requestUpdate?.();}
+  update(stock,bars,shown,optionLevels=[]){this.stock=stock;this.bars=bars;this.shown=shown;this.optionLevels=optionLevels;this.requestUpdate?.();}
   x(time){
     if(!this.chart||!this.bars.length)return null;
     const ts=chartTime(time),bars=this.bars;
@@ -49,15 +49,15 @@ class SetupPrimitive{
       }
       if(foreground){
         if(this.shown&&stock.zone){const z=stock.zone,zoneX=this.x(z.confirmedTime??(z.formedTime??z.time)+300000),highY=this.series.priceToCoordinate(z.high),lowY=this.series.priceToCoordinate(z.low);if(zoneX!=null&&highY!=null&&lowY!=null){const color=stock.direction==='bullish'?c.green:c.red,text='OB '+number(z.low)+'–'+number(z.high);ctx.font='600 9px "JetBrains Mono",monospace';const w=Math.min(width-12,ctx.measureText(text).width+10),x=Math.max(5,Math.min(width-w-6,zoneX+4)),y=Math.max(4,Math.min(height-30,(highY+lowY)/2-7));ctx.fillStyle=c.background;ctx.globalAlpha=.9;ctx.fillRect(x,y,w,15);ctx.strokeStyle=color;ctx.globalAlpha=.8;ctx.lineWidth=.8;ctx.strokeRect(x,y,w,15);ctx.globalAlpha=1;ctx.fillStyle=color;ctx.textBaseline='middle';ctx.fillText(text,x+5,y+7.5);zoneTag={x,y,w,h:15};}}
-        if(this.shown&&stock.zone){
-          const zoneX=this.x(stock.zone.formedTime??stock.zone.time)??0;
-          const annotations=[
+        if(this.shown&&stock.zone||this.optionLevels.length){
+          const zoneX=this.shown&&stock.zone?(this.x(stock.zone.formedTime??stock.zone.time)??0):0;
+          const annotations=[...(this.shown&&stock.zone?[
             {price:stock.target2,label:stock.direction==='bullish'?'R2':'S2',color:stock.direction==='bullish'?c.green:c.red,from:zoneX,solid:true},
             {price:stock.target1,label:stock.direction==='bullish'?'R1':'S1',color:stock.direction==='bullish'?c.green:c.red,from:zoneX,solid:true},
             {price:stock.zoneLevel,label:'OB Z',color:c.white,from:zoneX},
             {price:stock.stop,label:stock.direction==='bullish'?'S1':'R1',color:c.gold,from:zoneX},
             ...stock.ladder.map(l=>({...l,color:c.gold,from:this.x(l.time)??0})),
-          ].map(l=>({...l,y:this.series.priceToCoordinate(l.price)})).filter(l=>l.y!=null&&l.y>12&&l.y<height-8).sort((a,b)=>a.y-b.y);
+          ]:[]),...this.optionLevels.map(l=>({...l,color:l.side==='put'?c.blue:c.red,from:0}))].map(l=>({...l,y:this.series.priceToCoordinate(l.price)})).filter(l=>l.y!=null&&l.y>12&&l.y<height-8).sort((a,b)=>a.y-b.y);
           for(const l of annotations){
             const start=Math.max(3,l.from);ctx.strokeStyle=l.color;ctx.lineWidth=l.label==='OB Z'?1.15:.8;ctx.globalAlpha=.78;ctx.setLineDash(l.solid?[]:[3,4]);ctx.beginPath();ctx.moveTo(start,l.y);ctx.lineTo(right,l.y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
           }
@@ -100,7 +100,8 @@ export function createStockChart(container,{onHover}={}){
       else if(visibleRange)chart.timeScale().setVisibleLogicalRange(visibleRange);
       previousKey=key;previousSeriesKey=seriesKey;
     }
-    setups.update(stock,bars,options.showZones!==false);
+    const chain=stock.derivatives?.optionChains?.find(c=>c.available&&c.expiry===options.oiExpiry),optionLevels=options.showOptionOI&&chain?[...chain.putSupportStrikes.map(price=>({price,side:'put',label:'PUT OI '+chain.expiry})),...chain.callResistanceStrikes.map(price=>({price,side:'call',label:'CALL OI '+chain.expiry}))]:[];
+    setups.update(stock,bars,options.showZones!==false,optionLevels);container.dataset.optionOiLevels=String(optionLevels.length);
     container.dataset.theme=palette.light?'light':'dark';container.dataset.background=palette.background;container.dataset.symbol=stock.symbol;container.dataset.timeframe=String(tf);container.dataset.candles=String(bars.length);container.dataset.engine='TradingView Lightweight Charts 5.3.0';
     container.dataset.orderBlocks=String(displayedOrderBlocks(stock).length);container.dataset.activeOrderBlock=stock.zone?stock.zone.low+'–'+stock.zone.high:'';container.setAttribute('aria-label',stock.symbol+' price chart'+(stock.zone?', '+stock.zone.direction+' order block '+number(stock.zone.low)+' to '+number(stock.zone.high):', no active order block'));container.title='Order blocks: completed 5-minute close breaks the prior 8-bar structure with at least 1.05× average volume; the last opposite candle within 7 bars defines the full low–high band. A close beyond its far edge invalidates it.';
   }

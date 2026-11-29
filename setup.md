@@ -195,4 +195,14 @@ Back up browser-local records before substantial changes, then update your check
 git pull --ff-only
 ```
 
-Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 1.8.2 needs no new runtime dependencies; its overview and compact-data routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
+Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.0 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
+
+## Providers, tokens and recorded sessions
+
+Open **Settings → Data providers → Kotak Neo API token** to save or remove a local consumer key / API token. The field clears after saving; the token is retained by the local server, not the browser. This prepares a future adapter and does not activate a live Kotak feed. You can also supply the optional environment names in [.env.example](.env.example). Keep a real .env private.
+
+Settings also imports genuine futures/options JSON, exchange EOD CSV/ZIP files and optional local logos. [Read the formats, validation rules and private storage locations](docs/providers-and-recordings.md). OI-derived panels need those actual imports; Yahoo alone cannot populate them.
+
+The market toolbar exposes Day/hour/15-minute windows and Sessions. **Display options** contains emphasis, mean/median sector metrics, FLAT, logos and Responsive/Classic selection. Window baselines require actual aligned candles: missing minutes remain unavailable. The detailed chart's candle interval is independent of the scanner window.
+
+Recording is enabled by default. Set ORDERBOOK_RECORDING=0 before starting to disable it. Sessions and imported evidence remain under .cache/; there is no automatic retention cleanup. Back up this directory privately if you need the records. The compact **Data status** control expands provider, coverage and freshness details; it is hidden on Settings, Journal and Feedback. Partial coverage stays visibly labelled.

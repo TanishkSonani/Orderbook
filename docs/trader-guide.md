@@ -81,3 +81,9 @@ Your journal and watchlist live in browser storage. Export them before clearing 
 The current adapter has no genuine derivatives OI, bid/ask depth, aggressor-side trade classification or institutional identity. Its volume profiles distribute candle volume over candle ranges; green/red allocation is an estimate, not actual buy/sell aggression. Yahoo is a polled provider, not a direct exchange tick stream.
 
 [Back to the product overview](../README.md) · [Setup and troubleshooting](../setup.md)
+
+## Windows, evidence and session review
+
+Use Scan to choose Day, Last hour or Last 15 minutes. The scan window changes the return/ranking baseline; your detailed chart interval stays independent. Missing aligned minute history produces unavailable evidence. Display options controls sector mean/median, emphasis, distribution, optional FLAT and locally cached logos. FLAT and CHOPPY measure different things.
+
+Enable Nifty 50 for a benchmark on the same return baseline. Sessions reviews actual captured boards and stops automatic live polling until you return to the latest provider board. The detail evidence section includes recorded Day ranks, futures buildup and option positioning when genuine imported evidence is available. These signals do not prove institutional activity. Settings supplies the imports, archive review and future Kotak token option. [Read the evidence rules](providers-and-recordings.md).

@@ -4,7 +4,7 @@ export function createRankTracker(){
  return {update(stocks){
   if(!stocks.length)return stocks;
   const nextDate=stocks[0].sessionDate||new Date(stocks[0].bars[0].time+19800000).toISOString().slice(0,10);
-  const nextMinute=Math.floor(Math.max(...stocks.map(s=>s.bars.at(-1).time))/60000);
+  const nextMinute=Math.floor(Math.max(...stocks.map(s=>s.lastCandleAt??s.bars.at(-1).time))/60000);
   if(nextDate!==date){date=nextDate;minute=null;current.clear();previous.clear();entries.clear();}
   if(minute!==nextMinute){if(minute!==null)previous=new Map(current);minute=nextMinute;entries.clear();}
   const next=new Map();
