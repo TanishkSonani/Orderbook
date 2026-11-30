@@ -195,7 +195,7 @@ Back up browser-local records before substantial changes, then update your check
 git pull --ff-only
 ```
 
-Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.2 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
+Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.3 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
 
 ## Providers, tokens and recorded sessions
 
@@ -212,3 +212,5 @@ Classic is the default for new/reset preferences. An explicitly saved Modern sel
 ## Phone controls
 
 Use the top-left menu for Settings, Journal, Liquidity, Watchlist and other pages; Home and Terminal remain quick links. Options opens a larger bottom sheet on phones. In Modern, select Market, Rankings or Setups above the chart. Market keeps its plot on screen; Sector context expands the constituent labels. Setups scrolls inside its own panel so cards keep readable text. Tap a stock to preview it, then tap its preview to open the detailed chart. Classic retains its station-based phone terminal and is still the default.
+
+The top-stock cards remain visible before order blocks form. Awaiting order block means the stock is a current leader, but confirmed setup levels do not yet exist. This applies to Home, both terminal layouts and phone panels.

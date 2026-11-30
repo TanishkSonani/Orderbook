@@ -393,7 +393,7 @@ function buildModel(D){
  lanes.forEach((s,i)=>{s.lane=i;s.side=s.g==='bull'?1:-1;s.sel=!!s.top;s.event=false;s.pick=0;});
  const M={D,stocks,lanes,bulls,bears,bySym:Object.fromEntries(stocks.map(s=>[s.s,s])),secMap:Object.fromEntries(D.sectors.map(s=>[s.sec,s])),nBull:bulls.length,nBear:bears.length,nBullAll:bulls.length,nBearAll:bears.length,eventSym:''};
  applyYahooModel(M);
- const picks=list=>{const out=[],counts={};for(const s of list){if(!s.sel||!s.x||!s.local.pick)continue;if((counts[s.sec]||0)>=2){s.secCap=true;continue;}counts[s.sec]=(counts[s.sec]||0)+1;out.push(s);if(out.length===3)break;}return out;};
+ const picks=list=>list.filter(s=>s.local.leader).sort((a,b)=>a.local.leaderRank-b.local.leaderRank).slice(0,3);
  M.buyPicks=picks(bulls);M.sellPicks=picks(bears);for(const list of [M.buyPicks,M.sellPicks])list.forEach((s,i)=>s.pick=i+1);
  const columns=(list,picks)=>{const rest=list.filter(s=>s.sel&&!picks.includes(s));return {c1:picks.slice(),c2:rest.slice(0,4),c3:rest.slice(4,9),c4:rest.slice(9)};};
  M.mos={bull:columns(bulls,M.buyPicks),bear:columns(bears,M.sellPicks)};M.selected=stocks.filter(s=>s.sel);return M;
@@ -1932,7 +1932,9 @@ function fitLevels(TK) {
     if (over(pl)) shrink(pl, '--vfs', Math.min(v0, TKF.hard / sc));
   }
 }
+function buildLeaderTicket(TK,parent,mode){const s=TK.s,d=el('div','ticket leader-awaiting '+(s.side>0?'buy':'sell')+' p'+TK.pick,parent);TK.el=d;d.dataset.k=s.s;d.style.setProperty('--sc',SC[s.side]);d.style.setProperty('--leader-inv',mode==='stack'?1:1/(S.s||1));if(mode==='stack'){TK.h=180;css(d,{position:'relative',width:'100%',height:180});}else css(d,{left:TK.x,top:TK.y,width:TK.w,height:TK.h});window.OrderbookUI.renderLeaderCard(d,s.local);return d;}
 function buildTicket(M, TK, parent, mode) {
+  if(!TK.s.L)return buildLeaderTicket(TK,parent,mode);
   const s = TK.s, side = s.side, rgb = SC[side], L = s.L;
   const stack = mode === 'stack'; TK.stack = stack;
   // Font floors are in screen pixels, so choose the tall quote layout by displayed height too.
@@ -2506,7 +2508,7 @@ function inspectorHTML(s) {
     // the pick rule, spelled out: top 3 per side, no event names, at most 2 per sector
     const picks = s.side > 0 ? M.buyPicks : M.sellPicks;
     let st;
-    if (s.pick) st = `<span style="color:rgb(${SCHI[s.side]});font-weight:700">PICK · ${s.side > 0 ? 'BULLISH' : 'BEARISH'} #${s.pick}</span>`;
+    if (s.pick) st = `<span style="color:rgb(${SCHI[s.side]});font-weight:700">LEADER · ${s.side > 0 ? 'BULLISH' : 'BEARISH'} #${s.pick}</span>`;
     else if (s.secCap) { const mates = picks.filter(x => x.sec === s.sec).map(x => x.s); st = `NOT PICKED · sector cap: ${s.sec} ×${mates.length} (${mates.join(', ')})`; }
     else st = `NOT PICKED · outside top 3 ${s.side > 0 ? 'bulls' : 'bears'}`;
     rows += `<div class="row note${!s.pick && s.secCap ? ' full' : ''}"><span class="k">rule</span><span>${st}</span></div>`;

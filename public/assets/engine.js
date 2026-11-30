@@ -96,8 +96,11 @@ export function rankStocks(stocks,end=Infinity){
   return rankAnalyzedStocks(analyzed);
 }
 export function rankAnalyzedStocks(analyzed){
+  for(const stock of analyzed){stock.rank=0;stock.pick=false;stock.leader=false;stock.leaderRank=0;}
   for(const direction of ['bullish','bearish']){
     const sorted=analyzed.filter(s=>s.direction===direction&&!s.choppy&&s.analysis?.available!==false).sort((a,b)=>a.directionalStrength!=null&&b.directionalStrength!=null?Math.abs(b.directionalStrength)-Math.abs(a.directionalStrength):b.score-a.score||b.strength-a.strength);
+    const remaining=analyzed.filter(s=>s.direction===direction&&s.analysis?.available!==false&&s.choppy).sort((a,b)=>Math.abs(b.directionalStrength??0)-Math.abs(a.directionalStrength??0)||b.score-a.score||a.symbol.localeCompare(b.symbol));
+    [...sorted,...remaining].slice(0,3).forEach((stock,index)=>{stock.leader=true;stock.leaderRank=index+1;});
     const sectors=new Map();let picks=0;
     sorted.forEach((s,i)=>{s.rank=i+1;if(picks<3&&!s.eventRisk&&s.zone&&(sectors.get(s.sector)||0)<2){s.pick=true;picks++;sectors.set(s.sector,(sectors.get(s.sector)||0)+1);}});
   }

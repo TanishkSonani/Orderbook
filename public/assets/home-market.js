@@ -253,6 +253,7 @@ export const homeMarket=(function () {
   /* p: a summary pick; side: 'buy' | 'sell'.
      ctx: { scale: pickScale(buy, sell), live, first: first paint only, prev: {} kept across renders, locked: a locked
      preview's sample pick (its label names no stock and no figure) } */
+  function priceOnlyChart(values){if(!values?.length)return '';const lo=Math.min(...values),span=Math.max(...values)-lo||1;return '<svg viewBox="0 0 132 40" preserveAspectRatio="none"><path d="'+values.map((v,i)=>(i?'L':'M')+(2+i/Math.max(1,values.length-1)*128).toFixed(1)+','+(36-(v-lo)/span*32).toFixed(1)).join(' ')+'" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';}
   function pickRow(p, side, ctx) {
     const chg = +p.chg || 0, dn = chg < 0, key = side + ':' + p.symbol, bear = side === 'sell';
     const moved = ctx.live && ctx.prev[key] != null && ctx.prev[key] !== chg; // the order block's cap flashes once
@@ -260,7 +261,7 @@ export const homeMarket=(function () {
     const zone = p.chart ? ` Order-block zone ${p.chart.z.map(v => (v >= 0 ? '+' : '−') + Math.abs(v / 100).toFixed(2) + '%').join(' to ')} from the previous close.` : '';
     const label = ctx.locked ? `${bear ? 'Bearish' : 'Bullish'} pick ${p.rank}. Locked: unlock to see the stock and its levels.`
       : `${[p.symbol, p.name, p.sector].filter(Boolean).join(', ')}. ${bear ? 'Bearish' : 'Bullish'}, rank ${p.rank}. ` +
-        `${dn ? 'Down' : 'Up'} ${Math.abs(chg).toFixed(2)}% today at ${fmt.num(p.ltp, 2)}.${zone}`;
+        `${dn ? 'Down' : 'Up'} ${Math.abs(chg).toFixed(2)}% today at ${fmt.num(p.ltp, 2)}.${zone}${p.confirmed?' Order block confirmed.':' Awaiting a confirmed order block.'}`;
     const logo = /^[0-9a-f]{16}$/.test(p.logo || '') ? `<img src="/media/logos/${p.logo}.png" alt="" decoding="async">` : '';
     // colour follows the side; a pick that moved against its side draws an empty meter (the header counts it as 0)
     const cls = ['pick', bear ? 'is-bear' : 'is-bull', ctx.first && 'in', ctx.live && 'live', moved && 'tk'].filter(Boolean).join(' ');
@@ -269,9 +270,9 @@ export const homeMarket=(function () {
     return `<a class="${cls}" href="/app/orderblock" data-track="home:pick-${side}" data-sym="${esc(p.symbol)}" title="${esc(label)}"${ph}>
       <span class="lg" aria-hidden="true">${esc(monogram(p))}${logo}<span class="rk num">${String(p.rank).padStart(2, '0')}</span></span>
       <span class="nm"><span class="t1"><b class="tkr">${esc(p.symbol)}</b><span class="pl"><span class="pl-l">${bear ? 'Bearish' : 'Bullish'}</span><span class="pl-s">${bear ? 'Bear' : 'Bull'}</span></span></span>
-        <em>${esc([p.name, p.sector].filter(Boolean).join(' · '))}</em>
+        <em>${esc([p.name, p.sector].filter(Boolean).join(' · '))} · ${p.confirmed?'OB confirmed':'Awaiting OB'}</em>
         <span class="obm" aria-hidden="true"><svg viewBox="0 0 ${MW} 18" preserveAspectRatio="none">${meter(Math.min(N, along(p, side) / (ctx.scale || 0.5)), p.symbol, id)}</svg></span></span>
-      <span class="pk-ch${p.chart ? '' : ' none'}" aria-hidden="true">${p.chart ? chart(p.chart, side) : ''}</span>
+      <span class="pk-ch${p.chart||p.spark?.length ? '' : ' none'}" aria-hidden="true">${p.chart ? chart(p.chart, side) : priceOnlyChart(p.spark)}</span>
     </a>`;
   }
 

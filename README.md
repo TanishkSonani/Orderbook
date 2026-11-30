@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-2.0.2-5B6EF5)
+![Version](https://img.shields.io/badge/version-2.0.3-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -34,7 +34,7 @@ Orderbook is a local-first market analysis terminal for traders who want one vie
 
 1. **Check the session and coverage.** Confirm the date, source and loaded/eligible count before interpreting the board.
 2. **Read participation.** Start with the Home distribution and sector breadth to understand the selected universe.
-3. **Shortlist.** Use the terminal and ranked setups to find directional candidates. The display supports up to 20 contenders and three qualifying picks per side.
+3. **Shortlist.** Use the terminal and ranked setups to find directional candidates. The display supports up to 20 ranked contenders and three current leaders per side. Leaders remain visible while order blocks are awaiting confirmation.
 4. **Inspect the zone.** Hover a setup card and click anywhere on the popup to open the detailed chart. Review the band, VWAP, invalidation and risk/reward.
 5. **Size and record.** Use the risk calculator, then record your own decision and outcome in the journal.
 
@@ -146,7 +146,7 @@ npm test
 npm run check
 ```
 
-The current release includes **110 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
+The current release includes **118 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting and stable data revisions.
 
 ```text
 public/              Browser application, styles, fonts and vendored charts
@@ -185,3 +185,5 @@ Kotak Neo is available as a future-provider preference with token entry in Setti
 See [setup](setup.md), [provider/import formats](docs/providers-and-recordings.md) and [calculation rules](docs/data-and-calculations.md). No genuine OI captures are bundled; these panels stay unavailable until valid actual captures are imported. OI evidence remains separate from structural order blocks and candle-derived profiles. Source origin is not authenticated by schema validation.
 
 On phones, the menu button opens every page. Classic remains the default. Modern provides **Market / Rankings / Setups** panels, a sector-context drawer and touch previews, keeping the market chart within the available viewport.
+
+The Home and terminal hero cards show current leaders independently of order-block confirmation. Confirmed setups remain a separate selection; missing zones, stops and targets are never filled with fabricated levels.

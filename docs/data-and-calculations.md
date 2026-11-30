@@ -134,3 +134,11 @@ The initial board is already analyzed by a server worker. Summary candle arrays 
 ## Actual observed flow in Modern (2.0.1)
 
 Modern uses a symmetric linear percentage-return scale around zero. Every point comes from an observed close at its actual minute-end timestamp. A path can cross zero regardless of its current setup classification; colour identifies that classification rather than modifying prices. Missing minute intervals break the path. Display sampling retains first/last points, bucket extremes and gap boundaries. Classic keeps its existing grouped presentation.
+
+## Current leaders versus confirmed setups (2.0.3)
+
+Each side exposes up to three current leaders independently of zone confirmation, supplied event flags and the confirmed-pick sector allowance. Existing non-choppy directional ranks come first. If fewer than three exist, measured choppy stocks can fill the remaining places in directional-strength order while retaining their choppy/unranked state. An unavailable analysis window is excluded, and a side with fewer than three measured stocks is never padded.
+
+The leader flag and leaderRank describe overview placement. The pick flag still requires an active matching order block, the existing event-risk check and at most two picks per sector. Thus a stock can be a leader without being a confirmed setup, or a confirmed setup outside the three leaders. Home, Classic and Modern use the same backend leader flags. No-zone leaders display actual price candles and Awaiting order block, with zone/stop/target/R:R unavailable.
+
+The board uses the latest minute shared by the recently updating stocks. During a sequential provider refresh this may hold the previous minute until the other stocks catch up. Genuinely older stocks remain unavailable rather than rewinding the whole market. The worker, flow and detail history use that same cutoff. Recorded rank history retains its actual rank timestamp separately from the raw capture timestamp.
