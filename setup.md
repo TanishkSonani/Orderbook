@@ -195,7 +195,7 @@ Back up browser-local records before substantial changes, then update your check
 git pull --ff-only
 ```
 
-Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.3 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
+Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.4 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
 
 ## Providers, tokens and recorded sessions
 

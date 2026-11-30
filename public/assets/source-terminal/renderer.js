@@ -1656,7 +1656,7 @@ function chipSpec(s, T, compact, chartH) {
   const hMax = chartH ? Math.floor((chartH - 5) / 4) : h;
   if (h > hMax) { h = hMax; fs = Math.min(fs, h - 3); }
   pfs = Math.min(pfs, fs * 0.8);
-  const mx = Math.max(...[L.T2, L.T1, L.E, L.SL].map(p => inr(p).length));
+  const mx = L?Math.max(...[L.T2, L.T1, L.E, L.SL].map(p => inr(p).length)):0;
   const pw = Math.ceil(pfs * 1.5);
   return { fs, pfs, pw, w: Math.ceil(10 + pw + 3 + mx * 0.6 * fs * 0.98), h };
 }
@@ -1780,6 +1780,7 @@ function drawChartCanvas(ctx, s, g, opt) {
   ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = px; ctx.setLineDash([1, 2]); ctx.beginPath(); ctx.moveTo(nowX + px / 2, 0); ctx.lineTo(nowX + px / 2, ch); ctx.stroke(); ctx.setLineDash([]);
 }
 function buildChart(parent, s, cw, ch, opt) {
+  if(!s.L){const box=el('div','chart awaiting-chart',parent);css(box,{left:opt.x,top:opt.y,width:cw,height:ch});const plot=window.OrderbookUI.priceCandles(s.local,{width:cw,height:ch,fontSize:opt.stack?10:Math.max(9.5,9/(S.s||1))});box.innerHTML=plot.markup;return {box,g:plot};}
   const L = s.L, side = s.side, rgb = SC[side], T = opt.T || 1, cs = opt.chip;
   const box = el('div', 'chart', parent); css(box, { left: opt.x, top: opt.y, width: cw, height: ch });
   if (candles5(s).hist) opt = Object.assign({}, opt, { gutW: 2 });   // levels are labelled where they were marked, not stacked at the end
@@ -1866,7 +1867,7 @@ function drawRail(ctx, s, w, h, g, ch0, ch1) {
   const pOf = yy => g.pmax - (yy - ch0 - g.yT) / (g.yB - g.yT) * (g.pmax - g.pmin);
   for (let k = 0; k < n; k++) {
     const yy = 6 + k * pitch + pitch / 2; const p = pOf(yy), pr = (g.pmax - g.pmin) / (g.yB - g.yT) * pitch * .5;
-    const inOB = p >= s.L.obLo - pr && p <= s.L.obHi + pr;
+    const inOB = !!s.L && p >= s.L.obLo - pr && p <= s.L.obHi + pr;
     const a = inOB ? 1 : .38; const L = 0.35 + 0.65 * r();
     const bid = (w - 2) * L * bias, ask = (w - 2) * L * (1 - bias);
     ctx.fillStyle = `rgba(25,229,140,${a})`; ctx.fillRect(0, yy - 1.5, bid, 3);
@@ -1880,7 +1881,7 @@ const tkNP = t => t.replace(/([,.])/g, '<i class="np">$1</i>');
 function stripHTML(s, o) {
   const L = s.L, V = t => o.np ? tkNP(t) : t;
   const g = (cls, k, v) => `<span class="g ${cls}">${k ? `<span class="k">${k}</span>` : ''}<span class="v">${V(v)}</span></span>`;
-  const parts = [g('en', o.ek || 'ZONE', tkRange(L.eLo, L.eHi)), g('sl', obLv('SL', s.side), inr(L.SL)), g('t1', obLv('T1', s.side), inr(L.T1)), g('t2', obLv('T2', s.side), inr(L.T2)), g('rr', 'R:R', '1:' + L.rr.toFixed(1))];
+  const parts = [g('en', o.ek || 'ZONE', L?tkRange(L.eLo, L.eHi):'—'), g('sl', obLv('SL', s.side), L?inr(L.SL):'—'), g('t1', obLv('T1', s.side), L?inr(L.T1):'—'), g('t2', obLv('T2', s.side), L?inr(L.T2):'—'), g('rr', 'R:R', L?'1:'+L.rr.toFixed(1):'—')];
   if (o.two) return `<div class="lr">${parts[0]}${parts[1]}</div><div class="lr">${parts[2]}${parts[3]}${parts[4]}</div>`;
   return parts.join(o.sep ? '<span class="sp">·</span>' : '');
 }
@@ -1888,8 +1889,8 @@ function planHTML(s, o) {
   const L = s.L, V = t => o.np ? tkNP(t) : t;
   const cell = (cls, k, v) => `<div class="pcell ${cls}"><div class="k">${k}</div><div class="v">${V(v)}</div></div>`;
   const K = [obLv('SL', s.side, !o.sk), 'ZONE', obLv('T1', s.side, !o.sk), obLv('T2', s.side, !o.sk)];
-  return cell('sl', K[0], inr(L.SL)) + cell('en', K[1], tkRange(L.eLo, L.eHi)) + cell('t1', K[2], inr(L.T1)) + cell('t2', K[3], inr(L.T2)) +
-    cell('rr' + (o.sk ? ' kabs' : ''), 'RISK ' + L.risk.toFixed(2) + '%', '1:' + L.rr.toFixed(1));
+  return cell('sl', K[0], L?inr(L.SL):'—') + cell('en', K[1], L?tkRange(L.eLo, L.eHi):'—') + cell('t1', K[2], L?inr(L.T1):'—') + cell('t2', K[3], L?inr(L.T2):'—') +
+    cell('rr' + (o.sk ? ' kabs' : ''), L?'RISK '+L.risk.toFixed(2)+'%':'RISK —', L?'1:'+L.rr.toFixed(1):'—');
 }
 /* one-line level strip (#2/#3): values shrink to the real-px floor, then the ENTRY key shortens to E, the
    separators go, punctuation tightens; if it still does not fit it becomes two rows (ENTRY + SL / T1 + T2 + R:R).
@@ -1932,9 +1933,7 @@ function fitLevels(TK) {
     if (over(pl)) shrink(pl, '--vfs', Math.min(v0, TKF.hard / sc));
   }
 }
-function buildLeaderTicket(TK,parent,mode){const s=TK.s,d=el('div','ticket leader-awaiting '+(s.side>0?'buy':'sell')+' p'+TK.pick,parent);TK.el=d;d.dataset.k=s.s;d.style.setProperty('--sc',SC[s.side]);d.style.setProperty('--leader-inv',mode==='stack'?1:1/(S.s||1));if(mode==='stack'){TK.h=180;css(d,{position:'relative',width:'100%',height:180});}else css(d,{left:TK.x,top:TK.y,width:TK.w,height:TK.h});window.OrderbookUI.renderLeaderCard(d,s.local);return d;}
 function buildTicket(M, TK, parent, mode) {
-  if(!TK.s.L)return buildLeaderTicket(TK,parent,mode);
   const s = TK.s, side = s.side, rgb = SC[side], L = s.L;
   const stack = mode === 'stack'; TK.stack = stack;
   // Font floors are in screen pixels, so choose the tall quote layout by displayed height too.
@@ -1943,7 +1942,7 @@ function buildTicket(M, TK, parent, mode) {
   const T = stack ? 1 : S.tx;
   const kk = (stack ? 1 : S.s) * S.dpr;
   const d = el('div', `ticket ${side > 0 ? 'buy' : 'sell'} p${TK.pick}${big ? ' hero' : compact ? ' compact' : ' std'}`, parent);
-  d.dataset.k = s.s; if (!stack && s.s === M.buyPicks[0]?.s) d.setAttribute('data-hover-demo', '1');
+  d.dataset.k = s.s;d.dataset.setupStatus=L?'confirmed':'awaiting';d.title=L?'Confirmed structural setup':'Current leader · awaiting order block'; if (!stack && s.s === M.buyPicks[0]?.s) d.setAttribute('data-hover-demo', '1');
   d.style.setProperty('--sc', rgb); d.style.setProperty('--hi', SCHI[side]); d.style.setProperty('--hot', SCHOT[side]);
   TK.el = d;
   el('div', 'gb', d);
@@ -2011,11 +2010,11 @@ function buildTicket(M, TK, parent, mode) {
     pl.dataset.vfs = valFs; pl.style.setProperty('--vfs', valFs + 'px'); pl.style.setProperty('--lfs', labFs + 'px');
     pl.innerHTML = `<div class="cells">${planHTML(s, {})}</div><div class="rrbar"></div>`;
     const bar = pl.querySelector('.rrbar');
-    const a = L.SL, b = L.T2; const pos = p => (p - a) / (b - a) * 100;
+    if(L){const a = L.SL, b = L.T2; const pos = p => (p - a) / (b - a) * 100;
     const seg = (p0, p1, bg, cls) => { const l = Math.min(pos(p0), pos(p1)), r = Math.max(pos(p0), pos(p1)); return `<i class="${cls || ''}" style="left:${l}%;width:${r - l}%;background:${bg}"></i>`; };
     const eNear = side > 0 ? L.eLo : L.eHi, eFar = side > 0 ? L.eHi : L.eLo;
     bar.innerHTML = seg(L.SL, eNear, 'linear-gradient(90deg,rgba(255,176,32,.85),rgba(255,176,32,.55))', 'r0') + seg(L.eLo, L.eHi, 'rgba(255,255,255,.55)') + seg(eFar, L.T2, `linear-gradient(90deg,rgba(${rgb},.35),rgb(${rgb}))`, 'r1') +
-      `<i class="tk" style="left:calc(${pos(L.E)}% - 1px);width:2px;top:-3px;bottom:-3px;background:#fff;box-shadow:0 0 6px #fff"></i><i class="tk" style="left:${pos(L.T1)}%;width:1px;top:-2px;bottom:-2px;background:rgba(255,255,255,.85)"></i>`;
+      `<i class="tk" style="left:calc(${pos(L.E)}% - 1px);width:2px;top:-3px;bottom:-3px;background:#fff;box-shadow:0 0 6px #fff"></i><i class="tk" style="left:${pos(L.T1)}%;width:1px;top:-2px;bottom:-2px;background:rgba(255,255,255,.85)"></i>`;}
   }
   fitLevels(TK);
   if (stack) { const bl = d.querySelector('.plan, .lvlstrip'); h = stripTop + bl.offsetHeight + 14; TK.h = h; d.style.height = h + 'px'; }

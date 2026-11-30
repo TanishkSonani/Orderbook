@@ -111,3 +111,9 @@ The detail view separates weighted conviction points from setup eligibility and 
 This capture uses observed Yahoo candles for **30 November 2026**, before structural order blocks confirmed. Both sides still show three current leaders; setup levels remain unavailable.
 
 ![Current leaders remain visible while awaiting order-block confirmation](leaders-awaiting-order-block.png)
+
+## Consistent Classic cards (2.0.4)
+
+This genuine recorded early-session board from 30 November 2026 shows unconfirmed leaders using the same identity, conviction, quote and chart layout as confirmed setups. Unavailable setup levels remain em dashes.
+
+![Classic leaders awaiting confirmation in the shared card layout](classic-awaiting-order-block.png)
