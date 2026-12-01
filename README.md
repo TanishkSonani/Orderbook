@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-2.0.5-5B6EF5)
+![Version](https://img.shields.io/badge/version-2.0.6-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -106,7 +106,7 @@ Record fees as well as entry/exit prices. The journal calculates closed-trade ne
 
 ### Choose your theme and screen size
 
-![Light-mode terminal with the same universe, charts and setup cards](docs/screenshots/terminal-light.png)
+![Modern light-mode terminal with observed-return endpoints, charts and setup cards](docs/screenshots/terminal-light.png)
 
 | Mobile Home | Mobile terminal | Mobile stock details |
 | --- | --- | --- |
@@ -158,7 +158,7 @@ npm test
 npm run check
 ```
 
-The current release includes **123 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting, stable data revisions and incremental chart updates.
+The current release includes **125 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting, stable data revisions and incremental chart updates.
 
 ```text
 public/              Browser application, styles, fonts and vendored charts

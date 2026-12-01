@@ -133,7 +133,7 @@ The initial board is already analyzed by a server worker. Summary candle arrays 
 
 ## Actual observed flow in Modern (2.0.1)
 
-Modern uses a symmetric linear percentage-return scale around zero. Every point comes from an observed close at its actual minute-end timestamp. A path can cross zero regardless of its current setup classification; colour identifies that classification rather than modifying prices. Missing minute intervals break the path. Display sampling retains first/last points, bucket extremes and gap boundaries. Classic keeps its existing grouped presentation.
+Modern uses a symmetric linear percentage-return scale around zero. Every point comes from an observed close at its actual minute-end timestamp. A path can cross zero regardless of its current setup classification; colour identifies that classification rather than modifying prices. Missing minute intervals break the solid price path. Dotted links join the known observations on either side and explicitly indicate unavailable candles; they do not supply missing prices. Display sampling retains first/last points, bucket extremes and gap boundaries. Modern endpoints and hero connections use each stock’s final plotted time and return, without redistributing endings into uniform rank rows. A dot keeps an isolated final observation visible. Classic keeps its existing grouped presentation.
 
 ## Current leaders versus confirmed setups (2.0.3)
 

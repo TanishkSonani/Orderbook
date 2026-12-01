@@ -162,7 +162,7 @@ Classic is the default and supports Day. The optional Modern terminal uses CSS g
 
 Run npm run check to validate every browser/server/test/script module; npm test uses temporary directories and deterministic fixtures. No credentials or real OI imports belong in tests. All private caches and runtime ownership metadata remain ignored.
 
-In 2.0.1, preview messages carry their revision key. A completed revision owns its full flow and is not replaced by a duplicate summary during navigation. Repeated completed revisions repaint the retained data. Classic rendering waits for feed readiness. `observed-flow.js` owns actual return points, missing-minute breaks and extrema-preserving display sampling; Modern no longer clips stock paths at zero.
+In 2.0.1, preview messages carry their revision key. A completed revision owns its full flow and is not replaced by a duplicate summary during navigation. Repeated completed revisions repaint the retained data. Classic rendering waits for feed readiness. `observed-flow.js` owns actual return points, missing-minute breaks, gap annotations, projected endpoints and extrema-preserving display sampling; Modern no longer clips stock paths at zero. Connector geometry uses those projected endpoints and the plot/overlay SVG transformation matrices, so responsive scaling cannot separate the connection from its source observation.
 
 ## Mobile workspace (2.0.2)
 

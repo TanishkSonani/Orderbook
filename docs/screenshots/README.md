@@ -1,6 +1,6 @@
 # Product screenshot gallery
 
-Classic terminal captures were refreshed for 2.0.5 using the recorded 27 November session. Modern terminal captures were refreshed for 2.0.1. Home and detail screenshots were refreshed for 2.0.0; unchanged journal, watchlist and sector panels retain earlier captures. Images use isolated browser profiles. Unless a caption states otherwise, market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
+Classic terminal captures were refreshed for 2.0.5 using the recorded 27 November session. Modern desktop and phone Market captures were refreshed for 2.0.6; their connections start at the final observed return, without a uniform rank rail. Home and detail screenshots were refreshed for 2.0.0; unchanged journal, watchlist and sector panels retain earlier captures. Images use isolated browser profiles. Unless a caption states otherwise, market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
 
 Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some panels are captured at their full content height. Journal entries and the example trading results are **fictional documentation data**, not personal trades or performance claims.
 
@@ -104,9 +104,11 @@ The detail view separates weighted conviction points from setup eligibility and 
 
 ![Local token field, provider capabilities and validated import controls](settings-light.png)
 
-## Modern phone panels (2.0.2)
+## Modern phone panels (Market refreshed in 2.0.6)
 
-![Modern mobile Market panel with a viewport-sized graph](terminal-mobile-dark.png)
+![Modern mobile Market panel with observed endpoints in dark mode](terminal-mobile-dark.png)
+
+![Modern mobile Market panel with observed endpoints in light mode](terminal-mobile-light.png)
 
 ![Mobile Rankings panel](modern-mobile-rankings.png)
 

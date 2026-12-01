@@ -19,4 +19,10 @@ export function sampleObservedFlow(points,budget=240){
  return [...selected].sort((a,b)=>a-b).map(i=>points[i]);
 }
 
-export function observedFlowPath(points,x,y){return points.map((p,i)=>(!i||p.breakBefore?'M':'L')+x(p.time).toFixed(1)+','+y(p.value).toFixed(1)).join(' ');}
+// The connector and visible endpoint use the exact same projected observation
+// as the price path, including an isolated final candle after missing minutes.
+export function observedFlowGeometry(points,x,y){
+ let endpoint=null,previous='';const gaps=[];
+ const path=points.map((point,i)=>{const px=x(point.time).toFixed(1),py=y(point.value).toFixed(1),position=px+','+py;if(i&&point.breakBefore)gaps.push('M'+previous+' L'+position);previous=position;if(i===points.length-1)endpoint={time:point.time,value:point.value,x:Number(px),y:Number(py)};return (!i||point.breakBefore?'M':'L')+position;}).join(' ');
+ return {path,gapPath:gaps.join(' '),endpoint};
+}
