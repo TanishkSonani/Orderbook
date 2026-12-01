@@ -2,7 +2,7 @@
 
 ## Architecture
 
-Orderbook is a buildless JavaScript application with native ES modules and a Node HTTP server. Browser libraries and fonts are vendored. No external npm package is required at runtime.
+Orderblock is a buildless JavaScript application with native ES modules and a Node HTTP server. Browser libraries and fonts are vendored. No external npm package is required at runtime.
 
 ```mermaid
 flowchart LR
@@ -75,7 +75,7 @@ Important response concepts:
 | Data | Owner |
 | --- | --- |
 | Membership and Yahoo cache | Node process, `.cache/` files. |
-| Journal, watchlist, preferences | Browser local storage. |
+| Journal, watchlist, preferences | Server-owned per-user SQLite workspace; namespaced browser cache and conflict-aware synchronization. |
 | Imported market dataset | Current browser tab. |
 | Demo candles | Explicit browser-generated synthetic dataset. |
 
@@ -93,7 +93,7 @@ npm run check
 
 Windows PowerShell can use `npm.cmd`. Tests use Node's built-in runner and fixtures; a live provider/account is not needed. CI runs syntax checks and tests on Node.js 22/24 across Ubuntu/Windows.
 
-There is no bundler, generated build directory, npm dependency installation or committed `node_modules/` directory.
+There is no bundler or generated build directory. Run npm ci to install the pinned server dependency; node_modules remains ignored.
 
 See [performance.md](performance.md) for staged loading, fallback behavior and measured tradeoffs.
 
@@ -128,7 +128,7 @@ Do not label OHLCV-derived estimates as actual depth, aggressor flow or OI. Cash
 3. Verify affected product flows and update docs/screenshots when their behavior changes.
 4. Keep `.cache/`, `.backups/`, raw research captures, personal exports, tokens and generated reports out of commits.
 
-This is currently a local utility. A hosted, multi-user service would require deliberate authentication, authorization, persistent storage and operational design; changing the bind address alone is not such an implementation.
+Version 3 provides server-owned authentication, admin/user roles and private persistent workspaces. See [accounts and deployment](accounts-and-deployment.md) for boundaries, proxy configuration and verification scope.
 
 ## Decision context modules
 

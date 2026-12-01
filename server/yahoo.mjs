@@ -7,7 +7,7 @@ export class YahooDataError extends Error{constructor(message,status=502){super(
 export async function fetchYahooChart(symbol,{interval='1m',range='5d',fetchImpl=fetch}={}){
   if(symbol!=='^NSEI'&&!/^[A-Z0-9&._-]{1,35}$/.test(symbol))throw new YahooDataError('Invalid Yahoo symbol',400);
   const url=new URL('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol));url.searchParams.set('interval',interval);url.searchParams.set('range',range);url.searchParams.set('includePrePost','false');url.searchParams.set('events','div,splits');
-  const response=await fetchImpl(url,{headers:{'User-Agent':'OrderBook-Local/1.1 (personal market analysis)','Accept':'application/json'},signal:AbortSignal.timeout(20000)});
+  const response=await fetchImpl(url,{headers:{'User-Agent':'Orderblock-Local/1.1 (personal market analysis)','Accept':'application/json'},signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw new YahooDataError(response.status===429?'Yahoo Finance rate limit reached. Refresh is paused for 2 minutes.':`Yahoo Finance returned HTTP ${response.status} for ${symbol}.`,response.status);
   const data=await response.json();const chart=data.chart?.result?.[0];
   if(data.chart?.error||!chart)throw new YahooDataError(data.chart?.error?.description||`No Yahoo candles for ${symbol}.`,404);
@@ -19,11 +19,11 @@ export function parseCandles(chart){
   chart.timestamp.forEach((timestamp,i)=>{const values=[timestamp,q.open?.[i],q.high?.[i],q.low?.[i],q.close?.[i]];if(!values.every(finite))return;const [seconds,open,high,low,close]=values;if(low<=0||high<low||open<low||open>high||close<low||close>high)return;const time=Math.floor(seconds/60)*60000;rows.set(time,{time,open,high,low,close,volume:finite(q.volume?.[i])&&q.volume[i]>=0?q.volume[i]:0});});
   return [...rows.values()].sort((a,b)=>a.time-b.time);
 }
-export function normalizeYahooStock(definition,intraday,daily=null,now=Date.now()){
+export function normalizeYahooStock(definition,intraday,daily=null,now=Date.now(),targetDate=null){
   const [symbol,name,sector]=definition;
   const all=parseCandles(intraday).filter(b=>candleInSession(b.time));
   if(!all.length)throw new YahooDataError(`No regular-session candles available for ${symbol}.`,404);
-  const date=sessionDate(all.at(-1).time),bars=all.filter(b=>sessionDate(b.time)===date);
+  const latestDate=sessionDate(all.at(-1).time),date=targetDate||latestDate,bars=all.filter(b=>sessionDate(b.time)===date);if(!bars.length)throw new YahooDataError('No candles for the requested session.',404);
 
   const dailyBars=daily?parseCandles(daily):[];
   const history=dailyBars.filter(b=>sessionDate(b.time)<date);
@@ -40,7 +40,7 @@ export function normalizeYahooStock(definition,intraday,daily=null,now=Date.now(
     }
   }
   const meta=intraday.meta||{};
-  const metaPrevious=[meta.previousClose,meta.regularMarketPreviousClose].find(n=>finite(n)&&n>0);
+  const metaPrevious=date===latestDate?[meta.previousClose,meta.regularMarketPreviousClose].find(n=>finite(n)&&n>0):null;
   const sameSessionMeta=meta.regularMarketTime&&sessionDate(meta.regularMarketTime*1000)===date;
   const metaFromChange=sameSessionMeta&&finite(meta.regularMarketPrice)&&finite(meta.fulldayChange)?meta.regularMarketPrice-meta.fulldayChange:null;
   const previousClose=splitAlignedPreviousClose(minutePrevious,date,intraday,daily,sessionDate,dailyScaleFactor)??metaPrevious??(metaFromChange>0?metaFromChange:null)??(history.at(-1)&&dailyScaleFactor?history.at(-1).close*dailyScaleFactor:null)??bars[0].open;

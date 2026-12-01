@@ -1,6 +1,6 @@
 # Loading and responsiveness
 
-Orderbook prioritizes useful market context and responsive controls. Faster animation never substitutes for missing candles or incomplete scan coverage.
+Orderblock prioritizes useful market context and responsive controls. Faster animation never substitutes for missing candles or incomplete scan coverage.
 
 ## What loads first
 

@@ -1,3 +1,4 @@
+import {HistoricalStore} from './historical-store.mjs';
 import {SessionStore} from './session-store.mjs';
 import {YahooProvider,validateProviderStock,providerDiagnostics} from './provider-contract.mjs';
 import {marketSession} from '../public/assets/exchange-calendar.js';
@@ -8,7 +9,7 @@ import {FnoUniverse} from './fno-universe.mjs';
 import {fetchYahooChart,normalizeYahooStock,regularMarketHours} from './yahoo.mjs';
 
 export class MarketService{
-  constructor({cacheDir,universe,universeService,chartFetcher=fetchYahooChart,provider,recording=false,now=Date.now,paceMs=180}={}){this.cacheDir=cacheDir;this.universeService=universe===undefined?(universeService||new FnoUniverse({cacheDir,now})):null;this.universe=universe??this.universeService.manifest.stocks;this.provider=provider||new YahooProvider({fetchChart:chartFetcher,normalize:normalizeYahooStock});this.providerId=this.provider.descriptor?.id;if(!/^[a-z][a-z0-9-]{0,31}$/.test(this.providerId||'')||typeof this.provider.stock!=='function')throw Error('A provider requires a stable id, descriptor and canonical stock() method');this.cacheFile=this.providerId+'-market.json';this.now=now;this.paceMs=paceMs;this.stocks=new Map();this.contentKeys=new Map();this.daily=new Map();this.failures=new Map();this.revision=0;this.active=false;this.completed=0;this.startedAt=null;this.nextScheduledAt=0;this.finishedAt=null;this.cooldownUntil=0;this.recorder=cacheDir&&recording?new SessionStore(path.join(cacheDir,'sessions')):null;this.ready=this.load().then(async()=>{if(this.recorder)try{await this.persistSnapshot();}catch(error){this.recorder.error=error.message;}});}
+  constructor({cacheDir,universe,universeService,chartFetcher=fetchYahooChart,provider,recording=false,now=Date.now,paceMs=180}={}){this.cacheDir=cacheDir;this.historical=cacheDir?new HistoricalStore(path.join(cacheDir,'historical')):null;this.universeService=universe===undefined?(universeService||new FnoUniverse({cacheDir,now})):null;this.universe=universe??this.universeService.manifest.stocks;this.provider=provider||new YahooProvider({fetchChart:chartFetcher,normalize:normalizeYahooStock});this.providerId=this.provider.descriptor?.id;if(!/^[a-z][a-z0-9-]{0,31}$/.test(this.providerId||'')||typeof this.provider.stock!=='function')throw Error('A provider requires a stable id, descriptor and canonical stock() method');this.cacheFile=this.providerId+'-market.json';this.now=now;this.paceMs=paceMs;this.stocks=new Map();this.contentKeys=new Map();this.daily=new Map();this.failures=new Map();this.revision=0;this.active=false;this.completed=0;this.startedAt=null;this.nextScheduledAt=0;this.finishedAt=null;this.cooldownUntil=0;this.recorder=cacheDir&&recording?new SessionStore(path.join(cacheDir,'sessions')):null;this.ready=this.load().then(async()=>{if(this.recorder)try{await this.persistSnapshot();}catch(error){this.recorder.error=error.message;}});}
   async load(){
     if(this.universeService){await this.universeService.ready;this.universe=this.universeService.manifest.stocks;}
     if(!this.cacheDir)return;
@@ -38,17 +39,20 @@ export class MarketService{
     this.job=this.run().finally(async()=>{this.active=false;this.finishedAt=this.now();if(this.recorder)try{await this.persistSnapshot();}catch(error){this.recorder.error=error.message;}});return this.job;
   }
   async run(){
+    const historyGroups=new Map();
     await this.ready;const oldMembers=this.universe.map(d=>d.join('|')).join(';');if(this.universeService){await this.universeService.refresh();this.universe=this.universeService.manifest.stocks;const allowed=new Map(this.universe.map(d=>[d[0],d]));for(const [symbol,stock]of this.stocks){if(!allowed.has(symbol)){this.stocks.delete(symbol);this.contentKeys.delete(symbol);this.daily.delete(symbol);}else{const d=allowed.get(symbol);this.stocks.set(symbol,{...stock,name:d[1],sector:d[2]});}}}if(oldMembers!==this.universe.map(d=>d.join('|')).join(';'))this.revision++;let cursor=0;
     const prioritized=[...this.universe].sort((a,b)=>{const first=['SBIN','IREDA','RELIANCE','HDFCBANK','INFY','TCS','AXISBANK','FORTIS','TITAN','PAYTM'];const ai=first.indexOf(a[0]),bi=first.indexOf(b[0]);return(ai<0?999:ai)-(bi<0?999:bi);});
     const worker=async()=>{while(cursor<prioritized.length&&this.now()>=this.cooldownUntil){const definition=prioritized[cursor++],symbol=definition[0],cached=this.stocks.get(symbol);try{
       if(cached&&(cached.adapterVersion??cached.normalizationVersion)===(this.provider.cacheVersion||1)&&this.now()-cached.fetchedAt<50000){this.completed++;continue;}
       const result=await this.provider.stock(definition,{daily:this.daily.get(symbol),now:this.now()});
+      for(const historic of result.history||[]){validateProviderStock(historic,definition);if(!historyGroups.has(historic.sessionDate))historyGroups.set(historic.sessionDate,[]);historyGroups.get(historic.sessionDate).push(historic);}
       if(result.daily)this.daily.set(symbol,result.daily);if(result.warning)this.failures.set(symbol,result.warning);
       const stock={...validateProviderStock(result.stock,definition),source:this.providerId,adapterVersion:this.provider.cacheVersion||1,name:definition[1],sector:definition[2],fetchedAt:this.now()};this.stocks.set(symbol,stock);const contentKey=marketContentKey(stock);if(this.contentKeys.get(symbol)!==contentKey){this.contentKeys.set(symbol,contentKey);this.revision++;}
     }catch(error){this.failures.set(symbol,error.message||'Provider data unavailable');if(error.status===429)this.cooldownUntil=this.now()+120000;}
       this.completed++;if(this.paceMs)await new Promise(resolve=>setTimeout(resolve,this.paceMs));
     }};
     await Promise.all([worker(),worker()]);
+    if(this.historical&&historyGroups.size)try{await this.historical.save(historyGroups,this.universe);}catch{this.cacheWarning='Historical candles could not be saved. The current board remains available.';}
     if(this.cooldownUntil>this.now())for(const definition of prioritized.slice(cursor))this.failures.set(definition[0],'Not requested: provider rate-limit cooldown.');
     if(this.cacheDir){try{await mkdir(this.cacheDir,{recursive:true});const file=path.join(this.cacheDir,this.cacheFile);await writeFile(file+'.tmp',JSON.stringify({version:1,provider:this.providerId,stocks:[...this.stocks.values()],daily:[...this.daily]}));await rename(file+'.tmp',file);}catch{this.cacheWarning='Data loaded, but the on-disk cache could not be saved.';}}
   }

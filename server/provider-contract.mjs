@@ -1,3 +1,5 @@
+import {sessionDate,parseCandles} from './yahoo.mjs';
+import {candleInSession} from '../public/assets/exchange-calendar.js';
 export const yahooCapabilities=Object.freeze({id:'yahoo',name:'Yahoo Finance',instrument:'NSE cash-equity underlyings',capabilities:{stockCandles:true,historicalCandles:true,benchmarkCandles:true,futures:false,openInterest:false,optionChains:false,exchangeDepth:false},units:{time:'unix-ms',price:'INR',volume:'shares',openInterest:null},cadence:'Paced minute snapshots; exchange-live timing is not guaranteed',provenance:'Yahoo chart API; coverage and actual candle timestamps are reported separately'});
 export class YahooProvider{
  constructor({fetchChart,normalize}){this.fetchChart=fetchChart;this.normalize=normalize;this.descriptor=yahooCapabilities;this.cacheVersion=3;}
@@ -6,7 +8,8 @@ export class YahooProvider{
   const intraday=await this.candles(definition[0],{interval:'1m',range:'5d'});let warning=null;
   if(!daily||now-daily.fetchedAt>12*3600000){try{daily={chart:await this.candles(definition[0],{interval:'1d',range:'3mo'}),fetchedAt:now};}catch(error){if(error.status===429)throw error;warning='Daily baseline unavailable: '+error.message;}}
   const stock=this.normalize(definition,intraday,daily?.chart,now);
-  return {stock:{...stock,provenance:{provider:this.descriptor.id,instrument:'cash-equity',symbol:this.mapSymbol(definition[0]),price:'INR',volume:'shares',time:'unix-ms',openInterest:null,receivedAt:now}},daily,warning};
+  const history=[...new Set(parseCandles(intraday).filter(b=>candleInSession(b.time)).map(b=>sessionDate(b.time)))].filter(date=>date!==stock.sessionDate).map(date=>this.normalize(definition,intraday,daily?.chart,now,date));
+  return {stock:{...stock,provenance:{provider:this.descriptor.id,instrument:'cash-equity',symbol:this.mapSymbol(definition[0]),price:'INR',volume:'shares',time:'unix-ms',openInterest:null,receivedAt:now}},history,daily,warning};
  }
  async candles(symbol,options){const mapped=this.mapSymbol(symbol),chart=await this.fetchChart(mapped,options);this.validateSymbol(chart,mapped);return chart;}
  validateSymbol(chart,expected){if(chart.meta?.symbol&&chart.meta.symbol!==expected)throw Error('Provider symbol mismatch: expected '+expected+', received '+chart.meta.symbol);if(chart.meta?.currency&&chart.meta.currency!=='INR')throw Error('Provider currency mismatch');}

@@ -1,17 +1,34 @@
-# Orderbook
+# Orderblock
 
 **See the NSE F&O stock universe. Find directional strength. Inspect order-block zones. Review your process.**
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-2.0.6-5B6EF5)
-![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-009C6D)
+![Version](https://img.shields.io/badge/version-3.0.0-5B6EF5)
+![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-1-009C6D)
 
-Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
+Orderblock is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
 
 ![Modern dark terminal showing the full F&O scan, directional flow, ranked stocks and six setup cards](docs/screenshots/terminal-dark.png)
 
 [Get started](setup.md) · [Trader guide](docs/trader-guide.md) · [Data & calculations](docs/data-and-calculations.md) · [Developer guide](docs/developer-guide.md) · [All screenshots](docs/screenshots/README.md)
+
+## New in 3.0
+
+Orderblock now includes Google and administrator-created password logins, private synced workspaces, user administration and a feedback inbox. Mobile charts support finger exploration, a larger daily-change plot, inline sector context and swipe navigation. Display options anchor to their trigger and close on selection. The session calendar distinguishes recorded boards from retained historical candles.
+
+![Orderblock sign-in](docs/screenshots/login-desktop.png)
+
+<details>
+<summary>Mobile Market, setups and session calendar</summary>
+
+![Modern mobile chart with a touchable daily-change plot and inline sector context](docs/screenshots/modern-terminal-mobile.png)
+
+![Mobile setup cards](docs/screenshots/setups-mobile.png)
+
+![Calendar of available saved sessions](docs/screenshots/session-calendar-mobile.png)
+
+</details>
 
 ## What you can do
 
@@ -22,7 +39,7 @@ Orderbook is a local-first market analysis terminal for traders who want one vie
 | Order-block charts | Current and historical price bands, origin candles, confirmation times, VWAP, invalidation and projected targets. |
 | Sector report | Majority-based UP/DOWN breadth, with descending average-return or normalized-strength ranking. |
 | Ranked setups | Conviction sorting, minute-to-minute rank movement, top-ten entry highlights, filters and stock drill-down. |
-| Watchlist | A browser-local shortlist that survives reloads. |
+| Watchlist | A private account shortlist, synced across devices. |
 | Risk calculator | Cash-equity position sizing from capital, entry, stop and risk budget. |
 | Trading journal | Long/short trades, fees, net P&L, equity, drawdown, a monthly calendar and CSV import/export. |
 | Flexible workspace | Light/dark modes, a collapsible sidebar, focus view and responsive layouts. |
@@ -38,13 +55,13 @@ Orderbook is a local-first market analysis terminal for traders who want one vie
 4. **Inspect the zone.** Hover a setup card and click anywhere on the popup to open the detailed chart. Review the band, VWAP, invalidation and risk/reward.
 5. **Size and record.** Use the risk calculator, then record your own decision and outcome in the journal.
 
-Orderbook does **not** place orders or connect to a brokerage account.
+Orderblock does **not** place orders or connect to a brokerage account.
 
 ## Product tour
 
 ### Classic terminal — the default view
 
-Classic brings the full-universe flow chart, sector labels, ranked boards and three bullish/three bearish leader cards into one screen. These captures use the recorded **27 November 2026** session with **218/218 stocks**, shown in version **2.0.5**. Choose **Display options → Layout** to switch between Classic and Modern.
+Classic brings the full-universe flow chart, sector labels, ranked boards and three bullish/three bearish leader cards into one screen. These captures show the latest available **1 December 2026** candle session with **218/218 stocks**, in version **3.0.0**. Choose **Display options → Layout** to switch between Classic and Modern.
 
 **Dark mode**
 
@@ -128,11 +145,13 @@ Every page has a matching loading skeleton before its content is ready. Tables, 
 
 ## Run it locally
 
-You need Git and **Node.js 22 or newer**. Node.js 24 is the locally tested runtime; CI checks Node.js 22 and 24. Browser assets and charting dependencies are already included, so **no package installation is required to run the app**.
+You need Git and **Node.js 22.13 or newer**. Node.js 24 is the locally tested runtime; CI checks Node.js 22 and 24. Run **npm ci** to install the locked Google ID-token verification dependency. Account storage uses built-in SQLite; no separate database service is required.
 
 ```bash
 git clone https://github.com/TanishkSonani/Orderbook.git
 cd Orderbook
+npm ci
+# Configure your first administrator as described in setup.md
 npm start
 ```
 
@@ -151,7 +170,7 @@ The first scan needs internet access and may take a few minutes. Later starts sh
 
 ## For developers
 
-The application uses native ES modules, a small Node HTTP server and the built-in Node test runner. There is no framework build step, database or runtime npm dependency.
+The application uses native ES modules, a small Node HTTP server and the built-in Node test runner. There is no framework build step. Built-in SQLite owns accounts and private workspaces; the pinned jose dependency verifies Google ID tokens.
 
 ```bash
 npm test
@@ -174,7 +193,7 @@ Read the [developer guide](docs/developer-guide.md) for architecture, API contra
 
 ## Current boundaries
 
-Journal entries, watchlists and preferences are stored in the current browser. Imported market data lasts for the current tab session. There is no cloud sync, authentication, billing or order execution. The server binds to `127.0.0.1`; publishing this repository does not deploy the application.
+Journal entries, watchlists and preferences sync privately to authenticated accounts and are cached per user on each device. Google provides self-registration; administrators create password accounts. Imported market data lasts for the current tab session. There is no billing or order execution. The server binds to `127.0.0.1` behind the hosted HTTPS proxy. See [accounts and deployment](docs/accounts-and-deployment.md) for bootstrap, roles, Google configuration and backups.
 
 Kotak Neo is available as a future-provider preference with token entry in Settings. Its live adapter is not activated. Genuine OI features currently use validated file imports; live derivatives, exchange depth, cloud journal persistence and broker execution remain outside this release.
 

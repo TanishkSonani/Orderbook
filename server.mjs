@@ -1,3 +1,4 @@
+import {createAuthentication} from './server/auth.mjs';
 import {createUtilityApi} from './server/utility-api.mjs';
 import {encodeMarket,MARKET_MEDIA_TYPE} from './public/assets/market-wire.js';
 import {sendBytes} from './server/http-response.mjs';
@@ -6,7 +7,7 @@ import {acceptsGzip} from './server/http-response.mjs';
 import {sendJson} from './server/http-response.mjs';
 import http from 'node:http';
 import {createReadStream} from 'node:fs';
-import {stat} from 'node:fs/promises';
+import {stat,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {MarketService} from './server/market-service.mjs';
@@ -15,15 +16,21 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 try{process.loadEnvFile(path.join(root,'..','.env'));}catch(error){if(error.code!=='ENOENT')console.warn('Local .env could not be loaded; check its format.');}
 const port = Number(process.env.PORT || 5173);
 const market=new MarketService({cacheDir:path.join(root,'..','.cache'),recording:process.env.ORDERBOOK_RECORDING!=='0'});
-const utilityApi=createUtilityApi(market,path.join(root,'..','.cache'));
+const auth=createAuthentication(path.join(root,'..','.cache'),{origin:process.env.ORDERBOOK_PUBLIC_ORIGIN||'http://127.0.0.1:'+port});
+await auth.ready;
+const utilityApi=createUtilityApi(market,path.join(root,'..','.cache'),{authorizeWrite:req=>auth.authorize(req,{admin:true,write:true})});
 
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8'};
 const server = http.createServer(async(req,res)=>{
-  const url=new URL(req.url,'http://127.0.0.1:'+port);if(await utilityApi(req,res,url))return;
+  const url=new URL(req.url,'http://127.0.0.1:'+port);
+  if(url.pathname==='/health'){await sendJson(req,res,{status:'ok',application:'orderbook',version:'3.0.0'});return;}
+  if(await auth.handle(req,res,url))return;
+  const current=auth.session(req);
+  if(url.pathname.startsWith('/api/')&&!current){res.writeHead(401,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'Please sign in to continue.'}));return;}
+  if(await utilityApi(req,res,url))return;
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});res.end();return;}
   try{
     const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
-    if(pathname === '/health'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{"status":"ok","application":"orderbook"}');return;}
     if(pathname.startsWith('/api/yahoo/')){
       await market.ready;
       if(pathname==='/api/yahoo/refresh')market.refresh().catch(()=>{});
@@ -32,20 +39,24 @@ const server = http.createServer(async(req,res)=>{
       if(pathname==='/api/yahoo/market'&&String(req.headers.accept||'').includes(MARKET_MEDIA_TYPE)){await sendBytes(req,res,encodeMarket(market.snapshot()),MARKET_MEDIA_TYPE,'Accept, Accept-Encoding');return;}
       await sendJson(req,res,pathname==='/api/yahoo/market'?market.snapshot():market.status(),pathname==='/api/yahoo/market'?'Accept, Accept-Encoding':'Accept-Encoding');return;
     }
-    const relative = pathname==='/' || pathname.startsWith('/app/') ? 'index.html' : pathname.replace(/^\/+/, '');
+    if((pathname==='/login'||pathname==='/login.html')&&current){res.writeHead(302,{Location:'/','Cache-Control':'no-store'});res.end();return;}
+    const applicationPage=pathname==='/'||pathname==='/index.html'||pathname.startsWith('/app/')||pathname==='/terminal.html';
+    const relative=pathname==='/login'||pathname==='/login.html'||applicationPage&&!current?'login.html':pathname==='/'||pathname.startsWith('/app/')?'index.html':pathname.replace(/^\/+/, '');
     const filename = path.resolve(root,relative);
     if(!filename.startsWith(root+path.sep)){res.writeHead(403);res.end('Forbidden');return;}
     const info=await stat(filename);
     if(!info.isFile())throw new Error('not-file');
+    const pagePolicy="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors "+(relative==='terminal.html'?"'self'":"'none'");
+    if(current&&['index.html','terminal.html'].includes(relative)){const html=(await readFile(filename,'utf8')).replace('<html','<html data-account-id="'+current.user.id+'"');res.setHeader('Content-Security-Policy',pagePolicy);res.setHeader('Referrer-Policy','no-referrer');await sendBytes(req,res,Buffer.from(html),'text/html; charset=utf-8');return;}
     const etag='W/"'+info.size.toString(16)+'-'+Math.floor(info.mtimeMs).toString(16)+'"';
     if(req.headers['if-none-match']===etag){res.writeHead(304,{'ETag':etag,'Cache-Control':'no-cache'});res.end();return;}
     const compressed=info.size>1024&&/\.(?:html|js|mjs|css|svg|json)$/.test(filename)&&acceptsGzip(req.headers['accept-encoding']);
-    res.writeHead(200,{'Vary':'Accept-Encoding',...(compressed?{'Content-Encoding':'gzip'}:{'Content-Length':info.size}),'ETag':etag,'Content-Type':types[path.extname(filename)]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors "+(pathname==='/terminal.html'?"'self'":"'none'")});
+    res.writeHead(200,{'Vary':'Accept-Encoding',...(compressed?{'Content-Encoding':'gzip'}:{'Content-Length':info.size}),'ETag':etag,'Content-Type':types[path.extname(filename)]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':pagePolicy});
     if(req.method==='HEAD'){res.end();return;}const input=createReadStream(filename);input.on('error',()=>res.destroy());if(compressed){const output=createGzip({level:4});output.on('error',()=>res.destroy());res.on('close',()=>{input.destroy();output.destroy();});input.pipe(output).pipe(res);}else{res.on('close',()=>input.destroy());input.pipe(res);}
   }catch{res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('Not found');}
 });
-server.listen(port,'127.0.0.1',()=>console.log(`OrderBook is ready at http://localhost:${port}\nYahoo Finance data loads when you open the terminal. No broker token required. Press Ctrl+C to stop.`));
+server.listen(port,'127.0.0.1',()=>console.log(`Orderblock is ready at http://localhost:${port}\nYahoo Finance data loads when you open the terminal. No broker token required. Press Ctrl+C to stop.`));
 const refreshTimer=setInterval(async()=>{await market.ready;if(market.status().marketHours&&!market.active&&Date.now()>=market.status().nextRefreshAt)market.refresh().catch(()=>{});},3000);refreshTimer.unref();
-server.on('close',()=>clearInterval(refreshTimer));
+server.on('close',()=>{clearInterval(refreshTimer);auth.close();});
 server.on('error',e=>{console.error(e.code==='EADDRINUSE'?`Port ${port} is in use. Set PORT to another port and restart.`:e.message);process.exitCode=1;});
 for(const signal of ['SIGINT','SIGTERM']) process.on(signal,()=>server.close(()=>process.exit(0)));

@@ -1,4 +1,4 @@
-# Setting up Orderbook
+# Setting up Orderblock
 
 This guide covers local installation, daily use, verification and troubleshooting. For the trading workflow, start with the [trader guide](docs/trader-guide.md).
 
@@ -6,12 +6,12 @@ This guide covers local installation, daily use, verification and troubleshootin
 
 | Requirement | Why it is needed |
 | --- | --- |
-| Node.js 22+ | Runs the local HTTP server and tests. Node.js 24 is the locally tested runtime. |
+| Node.js 22.13+ | Runs the local HTTP server and tests. Node.js 24 is the locally tested runtime. |
 | Git | Clones and updates the repository. |
 | A modern browser | Runs the ES-module application and canvas charts. |
 | Internet for provider refreshes | Retrieves NSE membership and Yahoo candles. Previously cached sessions can be reviewed offline. |
 
-No Python, database, broker token, Yahoo login or `.env` file is needed for the current release. JavaScript libraries and fonts used by the browser are included in `public/assets/`.
+No Python, external database service, broker token or Yahoo login is needed. Authentication requires an initial administrator bootstrap and optional Google Web client configuration. JavaScript libraries and fonts used by the browser are included in `public/assets/`.
 
 Check your tools:
 
@@ -29,7 +29,7 @@ git clone https://github.com/TanishkSonani/Orderbook.git
 cd Orderbook
 ```
 
-There are no npm dependencies to install before starting. Running `npm install` is unnecessary for this release.
+Run `npm ci` (or `npm.cmd ci` in PowerShell) to install the pinned dependency. Before starting for the first time, [generate your initial administrator credentials and configure authentication](docs/accounts-and-deployment.md).
 
 ## 2. Start the server
 
@@ -61,7 +61,7 @@ Do not open `public/index.html` directly: the app needs the local API and HTTP-s
 
 ## 3. Let the first scan finish
 
-1. The app opens with Yahoo Finance selected.
+1. Sign in with your initial admin ID/password, or with Google after configuring its Web client. Yahoo Finance is the default market source.
 2. The backend loads the verified NSE F&O stock universe and any existing local candle cache.
 3. Opening the app requests a paced provider refresh. Prices appear as data becomes available.
 4. Check the **session date**, **loaded/eligible coverage** and any unavailable-symbol messages.
@@ -139,7 +139,7 @@ There are two separate storage locations:
 
 Use **Settings → Export workspace** for a workspace backup, or the journal's CSV export for trade records. Keep your backups outside the Git repository. The app supports workspace restore/merge; use the same browser origin when returning to your saved workspace.
 
-Deleting `.cache/` does not back up or erase the browser journal. Clearing browser site data can erase the journal even when `.cache/` is intact. Imported market files are not restored by restarting the server.
+Account journals now live in `.cache/auth/` and sync to per-account browser caches. Deleting `.cache/` destroys server accounts and private workspaces unless restored from a proper backup. See [account backup instructions](docs/accounts-and-deployment.md#persistence-and-backup). Imported market files are not restored by restarting the server.
 
 ## Verify the installation
 
@@ -183,7 +183,7 @@ Reload the browser after changing frontend modules. The app has no bundler or ho
 | Less than full coverage | Expand the missing-symbol and provider-failure messages. Yahoo may omit or rename an instrument. |
 | NSE membership refresh fails | The last verified list remains active; its age/error is shown under **NSE universe**. |
 | Yahoo rate limit | Wait for the displayed cooldown. Repeated refreshes do not bypass it. |
-| Journal/watchlist appears empty | Check browser profile, private mode, hostname and port. Local storage is not shared across origins or devices. |
+| Journal/watchlist appears empty | Check browser profile, private mode, hostname and port. Confirm the correct signed-in account and check the account sync status. Version 3 syncs private workspaces across devices; legacy unscoped records are not imported automatically. |
 | No order block for a stock | The completed-candle structure/volume rule may not qualify. No zone is manufactured to fill the card. |
 | Phone cannot connect over Wi-Fi | The server intentionally binds to loopback. Responsive screenshots demonstrate layout support, not an enabled LAN deployment. |
 
@@ -195,7 +195,7 @@ Back up browser-local records before substantial changes, then update your check
 git pull --ff-only
 ```
 
-Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 2.0.4 needs no new runtime dependencies; its board, recording and provider routes require the updated server. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
+Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on Windows) after frontend changes. Version 3 requires npm ci, persistent account storage and initial-admin/Google configuration. Runtime caches, private exports and screenshots from your own testing should stay out of commits.
 
 ## Providers, tokens and recorded sessions
 

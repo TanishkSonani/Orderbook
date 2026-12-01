@@ -1,6 +1,6 @@
 # Product screenshot gallery
 
-Classic terminal captures were refreshed for 2.0.5 using the recorded 27 November session. Modern desktop and phone Market captures were refreshed for 2.0.6; their connections start at the final observed return, without a uniform rank rail. Home and detail screenshots were refreshed for 2.0.0; unchanged journal, watchlist and sector panels retain earlier captures. Images use isolated browser profiles. Unless a caption states otherwise, market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
+Classic/Modern desktop, mobile Market, setups, login and calendar captures were refreshed for **3.0.0**, using the latest available Yahoo **1 December 2026** session with **218/218 stocks**. Remaining Home, detail, journal and watchlist captures document earlier releases and the 27 November session. Each capture uses an isolated browser profile. These screenshots are documentation, not a live quote stream.
 
 Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some panels are captured at their full content height. Journal entries and the example trading results are **fictional documentation data**, not personal trades or performance claims.
 
@@ -8,11 +8,11 @@ Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some p
 
 ![Home dashboard in dark mode](home-dark.png)
 
-## Classic terminal — dark (2.0.5)
+## Classic terminal — dark (3.0.0)
 
 ![Default Classic terminal with flow, sectors, rankings and six leader cards in dark mode](classic-terminal-dark.png)
 
-## Classic terminal — light (2.0.5)
+## Classic terminal — light (3.0.0)
 
 ![Default Classic terminal showing the same recorded session in light mode](classic-terminal-light.png)
 
@@ -80,7 +80,7 @@ Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some p
 
 ![Responsive full stock details](mobile-stock-details-light.png)
 
-[Back to Orderbook](../../README.md)
+[Back to Orderblock](../../README.md)
 
 ## Home setup previews
 
@@ -127,3 +127,22 @@ This capture uses observed Yahoo candles for **30 November 2026**, before struct
 This genuine recorded early-session board from 30 November 2026 shows unconfirmed leaders using the same identity, conviction, quote and chart layout as confirmed setups. Unavailable setup levels remain em dashes.
 
 ![Classic leaders awaiting confirmation in the shared card layout](classic-awaiting-order-block.png)
+
+
+## Sign in
+
+![Orderblock desktop sign-in](login-desktop.png)
+
+![Orderblock mobile sign-in](login-mobile.png)
+
+## Mobile terminal
+
+![Modern market with touch exploration and inline sectors](modern-terminal-mobile.png)
+
+![Classic mobile market](classic-terminal-mobile.png)
+
+![Modern mobile setups](setups-mobile.png)
+
+## Session calendar
+
+![Saved-session calendar](session-calendar-mobile.png)

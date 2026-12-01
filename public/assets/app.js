@@ -1,3 +1,4 @@
+import {readScoped,saveScoped} from './account-storage.js';
 import {mountMobileNavigation} from './mobile-ui.js';
 import {readScannerOptions,normalizeScannerOptions} from './scanner-options.js';
 import {hydrateChartStock,peekChartStock} from './chart-data.js';
@@ -35,7 +36,7 @@ const icons={
 const icon=(name)=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name]||icons.x}</svg>`;
 const percent=n=>(n>=0?'+':'')+fmt(n)+'%';
 const price=n=>n==null?'—':fmt(n);
-const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('orderbook.'+key))??fallback;}catch{return fallback;}};
+const read=readScoped;
 const storedWatch=read('watchlist',[]),storedJournal=read('journal',[]);
 let watches=new Set(Array.isArray(storedWatch)?storedWatch.filter(s=>typeof s==='string'):[]);
 let journal=Array.isArray(storedJournal)?storedJournal.filter(t=>t&&typeof t.id==='string'&&typeof t.symbol==='string'&&Number(t.quantity)>0&&Number(t.entry)>0):[];
@@ -54,7 +55,7 @@ function warmCharts(){if(chartWarmup||navigator.connection?.saveData)return;char
 const headings={home:['Home','Your market, your process.'],feedback:['Feedback','Record an issue or idea.'],settings:['Settings','Make this workspace yours.'],terminal:['Market X-Ray','Read the market. Find the strength. Wait for the zone.'],orderblocks:['Order blocks','The strongest stocks, the clearest zones.'],liquidity:['Liquidity board','See where volume is concentrated.'],watchlist:['Your watchlist','Less noise. More focus. Your shortlist in one place.'],journal:['Trading journal','Record the setup. Review the process.']};
 
 function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
-function save(key,value){try{localStorage.setItem('orderbook.'+key,JSON.stringify(value));return true;}catch{toast('Browser storage is unavailable. Changes will only last for this session.');return false;}}
+function save(key,value){const saved=saveScoped(key,value);if(!saved)toast('Account changes could not be cached. Keep this tab open until sync recovers.');return saved;}
 let themeInitialized=false,themeTimer;
 function setTheme(theme){
  if(themeInitialized&&document.documentElement.dataset.theme===theme)return;
@@ -101,7 +102,7 @@ function renderYahooStatus(){
   const fetched=status?.latestFetchedAt||(market.length?Math.max(...market.map(s=>s.fetchedAt||0)):null);
   $('yahoo-updated').textContent=fetched?'Fetched '+timeLabel(fetched)+' IST':'No data loaded';
 }
-async function initialResponse(kind,url,options){const pending=window.orderbookPreload?.[kind];if(!pending)return fetch(url,options);delete window.orderbookPreload[kind];const result=await pending;if(result.error)throw result.error;return result.response;}
+async function initialResponse(kind,url,options){const pending=window.orderbookPreload?.[kind];if(!pending)return fetch(url,options);delete window.orderbookPreload[kind];const result=await pending;if(result.url!==url)return fetch(url,options);if(result.error)throw result.error;return result.response;}
 async function connectYahoo(){
   recordingSelection=null;const keepMarket=source==='yahoo';haltYahoo();stopReplay();if(!keepMarket)rankTracker.reset();source='yahoo';sourceName='Yahoo Finance';if(!keepMarket){market=[];snapshot=[];}selected=null;yahooRevision=-1;yahooError='';yahooLastRead=0;
   if($('stock-dialog').open)$('stock-dialog').close();if($('import-dialog').open)$('import-dialog').close();
@@ -109,7 +110,7 @@ async function connectYahoo(){
   initialResponse('overview','/api/yahoo/overview').then(response=>response.ok?response.json():null).then(data=>{if(!data?.stocks||generation!==yahooGeneration||source!=='yahoo'||market.length||snapshot.length)return;marketOverview=data.stocks;yahooStatus=data.status;if(view==='home')workspace?.render('home');renderYahooStatus();}).catch(()=>{});
   // Paint the saved session before starting any network-dependent refresh.
   try{
-    const response=await initialResponse('market','/api/market/board?window='+scannerOptions.window);if(!response.ok)throw new Error(response.status===404?'Restart OrderBook with start.cmd to enable the Yahoo data service.':'Could not load the saved Yahoo session.');
+    const response=await initialResponse('market','/api/market/board?window='+scannerOptions.window);if(!response.ok)throw new Error(response.status===404?'Restart Orderblock with start.cmd to enable the Yahoo data service.':'Could not load the saved Yahoo session.');
     const data=await readMarketResponse(response);if(generation!==yahooGeneration)return;
     activeProviderName=data.provider?.name||activeProviderName;boardToken=data.token||'';boardAnalysis=data.analysis||null;market=data.stocks;yahooInitialLoading=!data.stocks.length&&!data.status?.finishedAt;yahooRevision=data.revision;yahooStatus=data.status;yahooLastRead=Date.now();if(!await recalculate())return;initSectors();render();
   }catch(error){if(generation!==yahooGeneration)return;yahooInitialLoading=false;yahooError=error.message;render();}
@@ -119,7 +120,7 @@ async function connectYahoo(){
 async function pollYahoo(generation){
   if(source!=='yahoo'||generation!==yahooGeneration)return;
   try{
-    const response=await fetch('/api/yahoo/status');if(!response.ok)throw new Error('The local data service is not responding. Start OrderBook with start.cmd.');
+    const response=await fetch('/api/yahoo/status');if(!response.ok)throw new Error('The local data service is not responding. Start Orderblock with start.cmd.');
     let status=await response.json();if(source!=='yahoo'||generation!==yahooGeneration)return;
     if(!status.refreshing&&status.marketHours&&Date.now()>=status.nextRefreshAt){const refresh=await fetch('/api/yahoo/refresh');if(refresh.ok)status=await refresh.json();}
     yahooStatus=status;yahooError='';$('session-market').textContent=status.session?.label||(status.marketHours?'Latest available candles':'Last session');workspace?.sessionChanged();$('source-terminal')?.contentWindow?.postMessage({type:'orderbook-status',status:{marketHours:status.marketHours,session:status.session}},location.origin);
@@ -154,7 +155,7 @@ function renderOrderblocks(){
   $('table-empty').hidden=!!list.length;$('table-empty').innerHTML='<h3>No stocks match</h3><p>Try a different search, sector or direction.</p>';
 }
 function renderLiquidity(){const list=filtered().sort((a,b)=>b.volume-a.volume);$('liquidity-grid').innerHTML=list.length?list.map(s=>`<article class="liquidity-card ${s.direction}" data-symbol="${escape(s.symbol)}" role="button" tabindex="0" aria-label="Open ${escape(s.symbol)} chart"><header><h3>${escape(s.symbol)}</h3><span>${percent(s.change)}</span></header><div class="liquidity-profile"><canvas data-profile="${escape(s.symbol)}" aria-label="Estimated volume profile for ${escape(s.symbol)}"></canvas><span class="last-price">₹${price(s.price)}</span></div><footer><span>VOL ${short(s.volume)}</span><span>${s.zone?'ACTIVE ZONE':'NO ACTIVE ZONE'}</span></footer></article>`).join(''):empty('No stocks match','Change your filters to see volume profiles.');}
-function renderWatchlist(){const list=filtered().filter(s=>watches.has(s.symbol));$('watchlist-grid').innerHTML=list.length?list.map(setupCard).join(''):empty(watches.size?'No matching saved stocks':'A little less noise.',watches.size?'Your saved stocks are outside the current filters or imported universe.':'Star a stock on any board and it will appear here. Your watchlist stays saved in this browser.','<button class="button subtle" data-navigate="orderblocks">Explore order blocks</button>');}
+function renderWatchlist(){const list=filtered().filter(s=>watches.has(s.symbol));$('watchlist-grid').innerHTML=list.length?list.map(setupCard).join(''):empty(watches.size?'No matching saved stocks':'A little less noise.',watches.size?'Your saved stocks are outside the current filters or imported universe.':'Star a stock on any board and it will appear here. Your watchlist is saved privately to your account.','<button class="button subtle" data-navigate="orderblocks">Explore order blocks</button>');}
 function getJournal(){return journal;}
 function renderJournal(){
   const journal=workspace?.filteredJournal()??getJournal();
@@ -206,7 +207,7 @@ function render(){
 document.addEventListener('click',event=>{if(event.target.closest('[data-retry-market]'))connectYahoo();});
 function ensureTerminal(){const frame=$('source-terminal');if(frame.contentWindow?.OrderbookTerminalReady)frame.dataset.ready='true';if(!frame.getAttribute('src')){frame.setAttribute('aria-busy','true');frame.src=frame.dataset.src;}}
 for(const link of document.querySelectorAll('[data-view=terminal]')){link.addEventListener('pointerenter',ensureTerminal,{once:true});link.addEventListener('focus',ensureTerminal,{once:true});}
-function navigate(next){if($('data-status-panel'))$('data-status-panel').open=false;view=headings[next]?next:'terminal';if(view==='terminal')ensureTerminal();else $('source-terminal')?.contentWindow?.postMessage({type:'orderbook-visibility',visible:false},location.origin);document.body.dataset.view=view;for(const node of document.querySelectorAll('.main-nav [data-view]')){node.classList.toggle('active',node.dataset.view===view);if(node.dataset.view===view)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');}for(const key of Object.keys(headings))$(key+'-view').hidden=key!==view;$('view-heading').textContent=headings[view][0];$('view-description').textContent=headings[view][1];$('direction-filter').hidden=view==='journal';$('stock-search').disabled=view==='journal';$('sector-filter').disabled=view==='journal';document.title=headings[view][0]+' · OrderBook';render();if(view==='terminal')syncSourceTerminal(true);}
+function navigate(next){if($('data-status-panel'))$('data-status-panel').open=false;view=headings[next]?next:'terminal';if(view==='terminal')ensureTerminal();else $('source-terminal')?.contentWindow?.postMessage({type:'orderbook-visibility',visible:false},location.origin);document.body.dataset.view=view;for(const node of document.querySelectorAll('.main-nav [data-view]')){node.classList.toggle('active',node.dataset.view===view);if(node.dataset.view===view)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');}for(const key of Object.keys(headings))$(key+'-view').hidden=key!==view;$('view-heading').textContent=headings[view][0];$('view-description').textContent=headings[view][1];$('direction-filter').hidden=view==='journal';$('stock-search').disabled=view==='journal';$('sector-filter').disabled=view==='journal';document.title=headings[view][0]+' · Orderblock';render();if(view==='terminal')syncSourceTerminal(true);}
 function defaultDetailContext(symbol){
  const stock=snapshot.find(s=>s.symbol===symbol);let list,label;
  if(view==='terminal'||view==='home'){list=snapshot.filter(s=>s.direction===stock.direction);if(view==='home')list=list.filter(s=>s.leader).sort((a,b)=>a.leaderRank-b.leaderRank);else list.sort((a,b)=>b.change-a.change||a.symbol.localeCompare(b.symbol));label=(view==='home'?'Home picks':'Terminal')+' · '+stock.direction;}
@@ -326,13 +327,13 @@ mountMobileNavigation();initSectors();navigate(location.hash.slice(1)||'home');s
 
 async function reloadBoard(selection=recordingSelection){
  haltYahoo();const generation=yahooGeneration;recordingSelection=selection;if(selection)rankTracker.reset();
- const query=new URLSearchParams({window:scannerOptions.window});let url='/api/market/board?';if(selection){query.set('date',selection.date);query.set('index',selection.index);url='/api/sessions/board?';}
+ const query=new URLSearchParams({window:scannerOptions.window});let url='/api/market/board?';if(selection){query.set('date',selection.date);if(selection.kind==='historical')query.set('kind','historical');else query.set('index',selection.index);url='/api/sessions/board?';}
  try{const response=await fetch(url+query),data=await response.json();if(!response.ok)throw Error(data.error||'Board unavailable');if(generation!==yahooGeneration)return;
-  source=selection?'recording':'yahoo';sourceName=selection?'Recorded '+selection.date:'Yahoo Finance';activeProviderName=data.provider?.name||activeProviderName;boardToken=data.token;boardAnalysis=data.analysis;market=data.stocks;yahooStatus=data.status;yahooRevision=data.revision;yahooError='';yahooInitialLoading=false;
+  source=selection?'recording':'yahoo';sourceName=selection?(selection.kind==='historical'?'Historical candles ':'Recorded ')+selection.date:'Yahoo Finance';activeProviderName=data.provider?.name||activeProviderName;boardToken=data.token;boardAnalysis=data.analysis;market=data.stocks;yahooStatus=data.status;yahooRevision=data.revision;yahooError='';yahooInitialLoading=false;
   if(!await recalculate())return;initSectors();render();if(!selection)pollYahoo(generation);
  }catch(error){if(generation===yahooGeneration){yahooError=error.message;render();toast(error.message);}}
 }
-window.OrderbookApp={getState:()=>({snapshot,source,view,status:yahooStatus,analysis:boardAnalysis,recording:recordingSelection,selected}),getOptions:()=>scannerOptions,async setOptions(next){const previous=scannerOptions;if(next.layout&&next.layout!==previous.layout)$('source-terminal').setAttribute('aria-busy','true');if((next.layout||previous.layout)==='classic'&&(next.window||previous.window)!=='day'){next={...next,window:'day'};toast('Classic layout uses the Day window; Modern supports all scan windows.');}if(next.window&&next.window!==previous.window)rankTracker.reset();scannerOptions=normalizeScannerOptions({...scannerOptions,...next});save('scannerOptions',scannerOptions);$('source-terminal')?.contentWindow?.postMessage({type:'orderbook-options',options:scannerOptions},location.origin);if(previous.window!==scannerOptions.window){if(source==='yahoo'||source==='recording')await reloadBoard();else if(await recalculate())render();}else render();},reloadBoard,live:connectYahoo,openStock,toast};
+window.OrderbookApp={getState:()=>({snapshot,source,view,status:yahooStatus,analysis:boardAnalysis,recording:recordingSelection,selected}),getOptions:()=>scannerOptions,async setOptions(next){const previous=scannerOptions;if(next.layout&&next.layout!==previous.layout)$('source-terminal').setAttribute('aria-busy','true');if((next.layout||previous.layout)==='classic'&&(next.window||previous.window)!=='day'){next={...next,window:'day'};toast('Classic layout uses the Day window; Modern supports all scan windows.');}if(next.window&&next.window!==previous.window)rankTracker.reset();scannerOptions=normalizeScannerOptions({...scannerOptions,...next});document.documentElement.dataset.terminalLayout=scannerOptions.layout;save('scannerOptions',scannerOptions);$('source-terminal')?.contentWindow?.postMessage({type:'orderbook-options',options:scannerOptions},location.origin);if(previous.window!==scannerOptions.window){if(source==='yahoo'||source==='recording')await reloadBoard();else if(await recalculate())render();}else render();},reloadBoard,live:connectYahoo,openStock,toast};
 
 import('./market-tools.js').then(module=>{window.OrderbookMarketTools=module.mountMarketTools(window.OrderbookApp);}).catch(error=>console.error('Market controls unavailable',error));
 

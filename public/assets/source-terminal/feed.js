@@ -1,3 +1,4 @@
+import {readScoped,saveScoped} from '../account-storage.js';
 import {priceCandles} from '../price-candles.js';
 import {selectAnalysisWindow} from '../analysis-options.js';
 import {nativeTerminal} from '../responsive-terminal.js';
@@ -14,10 +15,10 @@ window.OB_PEEK=false;window.OB_TERMINAL_ACTIVE=parent===window;
 window.OBF_LOGOS={v:'',m:{}};window.OrderbookNative=nativeTerminal;
 let resolveReady,revision='';
 const feed=window.OBF_FEED={data:null,etag:'',onUpdate:null,ready:new Promise(r=>resolveReady=r),chart:async symbol=>feed.data?.stocks.find(s=>s.s===symbol)?.x?.k};
-let openingDetail=true;try{openingDetail=localStorage.getItem('orderbook.flowProjection')!=='uniform';}catch{}
+let openingDetail=true;try{openingDetail=readScoped('flowProjection','opening-detail')!=='uniform';}catch{}
 const projectionButton=document.createElement('button');projectionButton.id='flow-projection';projectionButton.className='flow-projection';document.body.appendChild(projectionButton);
 function projectionLabel(){projectionButton.textContent=openingDetail?'Opening detail ↔':'Uniform time ↔';projectionButton.title='Opening detail expands early time without changing prices. Time labels show actual timestamps. Click to switch.';projectionButton.setAttribute('aria-pressed',String(openingDetail));document.documentElement.dataset.flowProjection=openingDetail?'opening-detail':'uniform';}
-projectionLabel();projectionButton.onclick=()=>{openingDetail=!openingDetail;projectionLabel();try{localStorage.setItem('orderbook.flowProjection',openingDetail?'opening-detail':'uniform');}catch{}window.dispatchEvent(new Event('resize'));};
+projectionLabel();projectionButton.onclick=()=>{openingDetail=!openingDetail;projectionLabel();try{saveScoped('flowProjection',openingDetail?'opening-detail':'uniform');}catch{}window.dispatchEvent(new Event('resize'));};
 const charts=new Map();
 window.OrderbookUI={priceCandles,rankMovementText,setupSignal,constrainFlowY,orderFlowLanes,timeProject:f=>flowTimeProject(f,openingDetail),timeUnproject:f=>flowTimeUnproject(f,openingDetail),flowPath:(bars,steps,flow)=>flow?sessionFlowPath(flow.times.map((time,i)=>({time,close:flow.closes[i],open:flow.baseline})),steps,flow.baseline):sessionFlowPath(bars,steps),layoutLabels:layoutChartLabels,openDetail(symbol){parent.postMessage({type:'orderbook-open-stock',symbol},location.origin);},detailButton(parentNode,stock){if(!stock)return;parentNode.dataset.symbol=stock.symbol;if(parentNode.id!=='inspector'){const button=document.createElement('button');button.type='button';button.className='open-stock-detail';button.textContent='Open detailed view ↗';button.onclick=e=>{e.stopPropagation();window.OrderbookUI.openDetail(stock.symbol);};parentNode.appendChild(button);return;}parentNode.tabIndex=0;parentNode.setAttribute('role','link');parentNode.setAttribute('aria-label','Open '+stock.symbol+' details');parentNode.onclick=e=>{e.stopPropagation();window.OrderbookUI.openDetail(stock.symbol);};parentNode.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.OrderbookUI.openDetail(stock.symbol);}};}};
 window.addEventListener('orderbook-theme-painted',()=>{for(const [box,chart]of charts){if(box.isConnected&&box._stock)chart.update(box._stock,{timeframe:5,showVWAP:true,showZones:true,showVolume:false});if(box.isConnected)chart.flush();}});

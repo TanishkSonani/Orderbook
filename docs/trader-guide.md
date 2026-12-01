@@ -1,6 +1,6 @@
 # Trader guide
 
-Orderbook helps organize a market scan and review price structure. It is an analysis workspace, not a broker terminal or a way to identify who placed an order.
+Orderblock helps organize a market scan and review price structure. It is an analysis workspace, not a broker terminal or a way to identify who placed an order.
 
 ## Start with coverage
 
@@ -74,7 +74,7 @@ Add long/short trades and record fees. Closed-trade P&L deducts those fees. Open
 
 Use period, side and text filters to review the equity/drawdown curve, calendar, expectancy and setup breakdown. CSV import/export helps move records between tools. The demonstration screenshot and [example CSV](../examples/journal-demo.csv) contain fictional entries only.
 
-Your journal and watchlist live in browser storage. Export them before clearing site data, changing browser profiles or moving machines.
+Your journal and watchlist sync privately to your signed-in account. Export backups regularly and wait for the account status to show Saved before switching devices. Unsynced changes remain cached on their original device.
 
 ## What this workspace cannot see
 

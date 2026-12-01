@@ -3449,6 +3449,7 @@ function phRouterBind(root) {
     // a touch that stops a momentum scroll is not a tap (nor a hold)
     st = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, target: e.target, lock: null, moved: 0, wasScrolling: performance.now() - PH.lastScroll < 120 };
     if (!e.target.closest('.phnav')) PH.navHold = null;
+    if(PH.flow?.el.contains(e.target))st.flow=PH.flow;
     const crest = e.target.closest('.phcrest');
     if (crest && !e.target.closest('.ptag')) st.crest = crest;
     const pick = e.target.closest('.phpick');
@@ -3459,6 +3460,7 @@ function phRouterBind(root) {
     const dx = e.clientX - st.x, dy = e.clientY - st.y; st.moved = Math.max(st.moved, Math.hypot(dx, dy));
     if (st.moved > 10) clearHold();
     if (!st.lock && st.moved >= 8) st.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+    if(st.lock==='h'&&st.flow){const F=st.flow,r=F.el.getBoundingClientRect(),yd=F.yO+(e.clientY-r.top-F.padT)/F.fx,lane=clamp(Math.floor((yd-F.Gp.T0)/F.Gp.P),0,M.lanes.length-1),stock=M.lanes[lane];if(stock){st.scrub=stock.s;phSelect({kind:'stock',sym:stock.s});PH.loupe.textContent=stock.s+' · '+pctStr(stock.c)+' · release to open';PH.loupe.classList.add('on');css(PH.loupe,{left:clamp(e.clientX-PH.loupe.offsetWidth/2,6,innerWidth-PH.loupe.offsetWidth-6),top:Math.max(phNavBottom()+4,e.clientY-60)});}}
     if (st.lock === 'h' && st.crest) { if (!st.scrub && PH.hurry && PH.introBusy()) PH.hurry(); phScrub(st, e); }
   }, { passive: true });
   const end = e => {

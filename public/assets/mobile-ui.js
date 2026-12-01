@@ -11,6 +11,5 @@ export function mountMobileNavigation(){
  panel.addEventListener('click',event=>{if(event.target.closest('a'))close();});backdrop.onclick=()=>close(true);
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){event.preventDefault();close(true);}});
  window.addEventListener('hashchange',()=>{sync();close();});media.addEventListener('change',()=>close());sync();
- document.addEventListener('pointerdown',event=>{const options=document.querySelector('.display-options[open]');if(options&&!options.contains(event.target))options.open=false;});
- document.addEventListener('keydown',event=>{if(event.key==='Escape'){const options=document.querySelector('.display-options[open]');if(options){options.open=false;options.querySelector('summary').focus();}}});
+
 }
