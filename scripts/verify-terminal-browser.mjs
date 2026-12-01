@@ -1,0 +1,57 @@
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const root=fileURLToPath(new URL('../public/',import.meta.url));
+(async()=>{
+ const browser=await chromium.launch({...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{}),headless:true});
+ try{
+  for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
+   const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.route('http://orderblock.test/**',async route=>{const url=new URL(route.request().url());if(url.pathname==='/'){await route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><link rel="stylesheet" href="/assets/responsive-terminal.css"><style>:root{--bg:white;--ink:black;--hair:#ccc;--bull:green;--bear:red;--f-ui:Arial;--f-num:monospace}*{box-sizing:border-box}body{margin:0}</style></head><body></body></html>'});return;}const file=path.join(root,url.pathname);await route.fulfill({contentType:file.endsWith('.css')?'text/css':'text/javascript',body:await fs.readFile(file)});});
+   await page.goto('http://orderblock.test/');
+   await page.evaluate(async()=>{const {nativeTerminal}=await import('/assets/responsive-terminal.js');window.terminal=nativeTerminal;const start=Date.UTC(2026,11,1,3,45);window.day=['ALPHA','BETA'].map((symbol,i)=>({symbol,name:symbol,sector:'BANK',direction:i?'bearish':'bullish',change:i?-1:1,score:60,rank:1,leader:true,leaderRank:1,price:100,zone:null,stop:null,target1:null,zones:[],bars:[],flowReturn:i?-1:1,analysis:{available:true,window:'day',start,end:start+120000},flow:{start,baseline:100,times:[start,start+60000],closes:[100,i?99:101]}}));terminal.setOptions({layout:'responsive',benchmark:false});terminal.render(day,{});});
+   await page.waitForSelector('.nr-path');const initial=await page.locator('.nr-flow').innerHTML();
+   for(const windowName of ['hour','15m']){
+    await page.evaluate(windowName=>terminal.render(day.map(s=>({...s,flow:null,analysis:{available:false,window:windowName,reason:'No aligned candles.'}})),{}),windowName);
+    await page.waitForSelector('.nr-empty-window');
+    const emptyConnectors=await page.locator('.nr-connections path').count();
+    await page.evaluate(()=>terminal.render(day,{}));
+    await page.waitForSelector('.nr-path',{timeout:3000});
+    assert.equal(await page.locator('.nr-flow').innerHTML(),initial,'Restored Day must preserve the original geometry');
+    assert.equal(emptyConnectors,0,'Empty windows must remove old connectors');assert.equal(await page.locator('.nr-hero').count(),2);assert.equal(await page.locator('.nr-stock').count(),2);
+   }
+   await page.evaluate(()=>terminal.render(day.map(s=>({...s,flow:null})),{}));await page.waitForSelector('.phloading-axis');
+   await page.evaluate(()=>terminal.render(day,{}));await page.waitForSelector('.nr-path',{timeout:3000});
+   await page.evaluate(()=>{day[1].sector='IT';terminal.setOptions({emphasis:'sector',sector:'BANK'});});
+   await page.waitForSelector('.nr-path.dimmed');assert.equal(await page.locator('.nr-path.dimmed').count(),1);
+   await page.evaluate(()=>terminal.setOptions({emphasis:'distribution'}));await page.waitForSelector('.nr-distribution');
+   await page.evaluate(()=>terminal.setOptions({emphasis:'selected'}));await page.waitForSelector('.nr-path');
+   await page.locator('.nr-path').first().dispatchEvent('pointerover');assert.equal(await page.locator('.nr-path.dimmed').count(),1);await page.keyboard.press('Escape');
+   await page.evaluate(()=>terminal.setOptions({emphasis:'all'}));await page.waitForFunction(()=>!document.querySelector('.nr-path.dimmed'));
+   await page.evaluate(async()=>{terminal.dispose();const root=document.createElement('div');root.id='market-tools';document.body.append(root);const {mountMarketTools}=await import('/assets/market-tools.js');window.opts={layout:'classic',window:'day',sectorMetric:'change',emphasis:'all',sector:'all',showFlat:false,flatThreshold:.1};window.tools=mountMarketTools({getOptions:()=>opts,getState:()=>({view:'terminal',snapshot:day}),setOptions:async next=>{Object.assign(opts,next);},toast:message=>{throw Error(message);}});});
+   await page.addStyleTag({url:'/assets/controls.css'});
+   for(const layout of ['classic','responsive']){
+    await page.evaluate(layout=>{opts.layout=layout;opts.showFlat=false;tools.update();},layout);
+    await page.locator('.display-options summary').click();await page.locator('#show-flat').check();
+    await page.waitForFunction(()=>!document.getElementById('flat-threshold-wrap').hidden);
+    assert.equal(await page.locator('#display-options-panel').isVisible(),true);
+    await page.locator('#flat-threshold').fill('0.25');await page.locator('#flat-threshold').press('Tab');
+    await page.waitForFunction(()=>opts.flatThreshold===.25);assert.equal(await page.locator('#display-options-panel').isVisible(),true);
+    await page.keyboard.press('Escape');assert.equal(await page.locator('#display-options-panel').isVisible(),false);
+    if(layout==='classic'){assert.equal(await page.locator('#flow-emphasis').isDisabled(),true);continue;}
+    await page.locator('.display-options summary').click();await page.locator('#flow-emphasis').selectOption('sector');
+    await page.waitForFunction(()=>!document.getElementById('focus-sector-wrap').hidden);assert.equal(await page.locator('#display-options-panel').isVisible(),true);
+    await page.locator('#focus-sector').selectOption('BANK');await page.waitForFunction(()=>opts.sector==='BANK');assert.equal(await page.locator('#display-options-panel').isVisible(),false);
+    await page.evaluate(()=>{opts.emphasis='all';tools.update();});
+   }
+   await page.addStyleTag({url:'/assets/style.css'});
+   const colors=await page.evaluate(()=>{const star=document.createElement('button');star.className='icon-button starred';star.innerHTML='<svg></svg>';document.body.append(star);const colors={};for(const theme of ['dark','light']){document.documentElement.dataset.theme=theme;colors[theme]={fill:getComputedStyle(star.firstChild).fill,stroke:getComputedStyle(star.firstChild).stroke};}return colors;});
+   assert.equal(colors.dark.fill,'rgb(255, 211, 78)');assert.equal(colors.light.fill,'rgb(243, 193, 58)');assert.equal(colors.light.stroke,'rgb(157, 112, 0)');
+   assert.deepEqual(errors,[]);console.log(JSON.stringify({viewport,dayHourDay:true,day15mDay:true,loadingRecovery:true,flatAndSectorControls:true,emphasis:true,goldenStars:colors,errors}));await page.close();
+  }
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

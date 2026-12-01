@@ -214,3 +214,8 @@ Classic is the default for new/reset preferences. An explicitly saved Modern sel
 Use the top-left menu for Settings, Journal, Liquidity, Watchlist and other pages; Home and Terminal remain quick links. Options opens a larger bottom sheet on phones. In Modern, select Market, Rankings or Setups above the chart. Market keeps its plot on screen; Sector context expands the constituent labels. Setups scrolls inside its own panel so cards keep readable text. Tap a stock to preview it, then tap its preview to open the detailed chart. Classic retains its station-based phone terminal and is still the default.
 
 The top-stock cards remain visible before order blocks form. Awaiting order block means the stock is a current leader, but confirmed setup levels do not yet exist. This applies to Home, both terminal layouts and phone panels.
+
+
+## Optional terminal browser regression
+
+With Playwright Core already installed, run `node scripts/verify-terminal-browser.mjs`. If it lives outside this project, set `PLAYWRIGHT_MODULE` to its absolute module path. Set `BROWSER_EXECUTABLE` to an existing Chromium or Edge executable when needed. This check uses isolated fixture candles, never a production account or broker token. It verifies Day/hour/15-minute recovery, loading recovery and multi-step Flat/sector controls at desktop and phone widths.
