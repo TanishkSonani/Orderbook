@@ -24,7 +24,7 @@ const utilityApi=createUtilityApi(market,path.join(root,'..','.cache'),{authoriz
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8'};
 const server = http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://127.0.0.1:'+port);
-  if(url.pathname==='/health'){await sendJson(req,res,{status:'ok',application:'orderbook',version:'3.1.1'});return;}
+  if(url.pathname==='/health'){await sendJson(req,res,{status:'ok',application:'orderbook',version:'3.1.2'});return;}
   if(await auth.handle(req,res,url))return;
   const current=auth.session(req);
   if(url.pathname.startsWith('/api/')&&!current){res.writeHead(401,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'Please sign in to continue.'}));return;}

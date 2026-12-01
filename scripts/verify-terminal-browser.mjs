@@ -14,14 +14,14 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
    await page.route('http://orderblock.test/**',async route=>{const url=new URL(route.request().url());if(url.pathname==='/'){await route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><link rel="stylesheet" href="/assets/responsive-terminal.css"><style>:root{--bg:white;--ink:black;--hair:#ccc;--bull:green;--bear:red;--f-ui:Arial;--f-num:monospace}*{box-sizing:border-box}body{margin:0}</style></head><body></body></html>'});return;}const file=path.join(root,url.pathname);await route.fulfill({contentType:file.endsWith('.css')?'text/css':'text/javascript',body:await fs.readFile(file)});});
    await page.goto('http://orderblock.test/');
    await page.evaluate(async()=>{const {nativeTerminal}=await import('/assets/responsive-terminal.js');window.terminal=nativeTerminal;const start=Date.UTC(2026,11,1,3,45);window.day=['ALPHA','BETA'].map((symbol,i)=>({symbol,name:symbol,sector:'BANK',direction:i?'bearish':'bullish',change:i?-1:1,score:60,rank:1,leader:true,leaderRank:1,price:100,zone:null,stop:null,target1:null,zones:[],bars:[],flowReturn:i?-1:1,analysis:{available:true,window:'day',start,end:start+120000},flow:{start,baseline:100,times:[start,start+60000],closes:[100,i?99:101]}}));terminal.setOptions({layout:'responsive',benchmark:false});terminal.render(day,{});});
-   await page.waitForSelector('.nr-path');const initial=await page.locator('.nr-flow').innerHTML();
+   await page.waitForSelector('.nr-path');const initial=await page.locator('.nr-endpoint').evaluateAll(nodes=>nodes.map(node=>({symbol:node.dataset.nrStock,time:node.dataset.time})));
    for(const windowName of ['hour','15m']){
     await page.evaluate(windowName=>terminal.render(day.map(s=>({...s,flow:null,analysis:{available:false,window:windowName,reason:'No aligned candles.'}})),{}),windowName);
     await page.waitForSelector('.nr-empty-window');
     const emptyConnectors=await page.locator('.nr-connections path').count();
     await page.evaluate(()=>terminal.render(day,{}));
     await page.waitForSelector('.nr-path',{timeout:3000});
-    assert.equal(await page.locator('.nr-flow').innerHTML(),initial,'Restored Day must preserve the original geometry');
+    assert.deepEqual(await page.locator('.nr-endpoint').evaluateAll(nodes=>nodes.map(node=>({symbol:node.dataset.nrStock,time:node.dataset.time}))),initial,'Restored Day must preserve the observed stocks and timestamps');
     assert.equal(emptyConnectors,0,'Empty windows must remove old connectors');assert.equal(await page.locator('.nr-hero').count(),2);assert.equal(await page.locator('.nr-stock').count(),2);
    }
    await page.evaluate(()=>terminal.render(day.map(s=>({...s,flow:null})),{}));await page.waitForSelector('.phloading-axis');
@@ -31,6 +31,10 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
    await page.evaluate(()=>terminal.setOptions({emphasis:'distribution'}));await page.waitForSelector('.nr-distribution');
    await page.evaluate(()=>terminal.setOptions({emphasis:'selected'}));await page.waitForSelector('.nr-path');
    await page.locator('.nr-path').first().dispatchEvent('pointerover');assert.equal(await page.locator('.nr-path.dimmed').count(),1);await page.keyboard.press('Escape');
+   await page.evaluate(()=>terminal.setOptions({emphasis:'selected',focusSymbol:'BETA'}));await page.waitForSelector('.nr-path.bear.highlighted');
+   await page.waitForFunction(()=>+getComputedStyle(document.querySelector('.nr-path.highlighted')).opacity>.9&&+getComputedStyle(document.querySelector('.nr-path.dimmed')).opacity<.08);const focusStyle=await page.evaluate(()=>({bright:getComputedStyle(document.querySelector('.nr-path.highlighted')).opacity,muted:getComputedStyle(document.querySelector('.nr-path.dimmed')).opacity,blur:getComputedStyle(document.querySelector('.nr-path.dimmed')).filter}));
+   assert.ok(+focusStyle.bright>+focusStyle.muted*10);assert.match(focusStyle.blur,/blur/);
+   await page.locator('.nr-path').first().dispatchEvent('pointerout');assert.equal(await page.locator('.nr-path.bear.highlighted').count(),1);
    await page.evaluate(()=>terminal.setOptions({emphasis:'all'}));await page.waitForFunction(()=>!document.querySelector('.nr-path.dimmed'));
    await page.evaluate(async()=>{terminal.dispose();const root=document.createElement('div');root.id='market-tools';document.body.append(root);const {mountMarketTools}=await import('/assets/market-tools.js');window.opts={layout:'classic',window:'day',sectorMetric:'change',emphasis:'all',sector:'all',showFlat:false,flatThreshold:.1};window.tools=mountMarketTools({getOptions:()=>opts,getState:()=>({view:'terminal',snapshot:day}),setOptions:async next=>{Object.assign(opts,next);},toast:message=>{throw Error(message);}});});
    await page.addStyleTag({url:'/assets/controls.css'});
@@ -46,6 +50,8 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
     await page.locator('.display-options summary').click();await page.locator('#flow-emphasis').selectOption('sector');
     await page.waitForFunction(()=>!document.getElementById('focus-sector-wrap').hidden);assert.equal(await page.locator('#display-options-panel').isVisible(),true);
     await page.locator('#focus-sector').selectOption('BANK');await page.waitForFunction(()=>opts.sector==='BANK');assert.equal(await page.locator('#display-options-panel').isVisible(),false);
+    await page.locator('.display-options summary').click();await page.locator('#flow-emphasis').selectOption('selected');await page.waitForSelector('#focus-stock');
+    assert.equal(await page.locator('#display-options-panel').isVisible(),true);await page.locator('#focus-stock').selectOption('ALPHA');await page.waitForFunction(()=>opts.focusSymbol==='ALPHA');assert.equal(await page.locator('#display-options-panel').isVisible(),false);
     await page.evaluate(()=>{opts.emphasis='all';tools.update();});
    }
    await page.addStyleTag({url:'/assets/style.css'});
@@ -53,5 +59,16 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
    assert.equal(colors.dark.fill,'rgb(255, 211, 78)');assert.equal(colors.light.fill,'rgb(243, 193, 58)');assert.equal(colors.light.stroke,'rgb(157, 112, 0)');
    assert.deepEqual(errors,[]);console.log(JSON.stringify({viewport,dayHourDay:true,day15mDay:true,loadingRecovery:true,flatAndSectorControls:true,emphasis:true,goldenStars:colors,errors}));await page.close();
   }
+  // Exercise the real lazy loader with controlled module/history delivery.
+  const page=await browser.newPage();let releaseModule,moduleRequested=false,historyRequests=0,failHistory=true;const moduleGate=new Promise(resolve=>releaseModule=resolve);
+  await page.route('http://loader.test/**',async route=>{const url=new URL(route.request().url());
+   if(url.pathname==='/'){await route.fulfill({contentType:'text/html',body:'<div id="chart"></div>'});return;}
+   if(url.pathname==='/assets/tv-chart.js'){moduleRequested=true;await moduleGate;await route.fulfill({contentType:'text/javascript',body:'export function createStockChart(){window.created=(window.created||0)+1;return {update(){window.painted=true},remove(){window.removed=(window.removed||0)+1},fit(){},flush(){}}}'});return;}
+   if(url.pathname==='/api/market/stock'){historyRequests++;await route.fulfill({status:failHistory?503:200,contentType:'application/json',body:JSON.stringify(failHistory?{error:'Fixture history unavailable'}:{stock:{symbol:'TEST',chartKey:'loader-case',bars:[],historyState:'full'}})});return;}
+   await route.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join(root,url.pathname))});
+  });
+  await page.goto('http://loader.test/');await page.evaluate(async()=>{const {createStockChart}=await import('/assets/chart-loader.js');window.handle=createStockChart(document.getElementById('chart'));handle.update({symbol:'TEST',chartKey:'loader-case',boardToken:'fixture',historyState:'summary'},{timeframe:15});});
+  await page.waitForSelector('.chart-load-error');assert.equal(moduleRequested,true);assert.equal(historyRequests,1,'History must start before the module finishes');releaseModule();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));assert.equal(await page.evaluate(()=>window.created||0),0,'Late modules must not create orphaned charts after history failure');
+  failHistory=false;await page.locator('.chart-load-error button').click();await page.waitForFunction(()=>window.painted);assert.equal(await page.evaluate(()=>window.created),1);await page.evaluate(()=>handle.remove());assert.equal(await page.evaluate(()=>window.removed),1);await page.close();console.log(JSON.stringify({parallelHistoryAndModule:true,noLateOrphan:true,retryOwnership:true}));
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

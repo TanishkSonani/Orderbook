@@ -219,3 +219,5 @@ The top-stock cards remain visible before order blocks form. Awaiting order bloc
 ## Optional terminal browser regression
 
 With Playwright Core already installed, run `node scripts/verify-terminal-browser.mjs`. If it lives outside this project, set `PLAYWRIGHT_MODULE` to its absolute module path. Set `BROWSER_EXECUTABLE` to an existing Chromium or Edge executable when needed. This check uses isolated fixture candles, never a production account or broker token. It verifies Day/hour/15-minute recovery, loading recovery and multi-step Flat/sector controls at desktop and phone widths.
+
+Modern chart emphasis is a visual focus control: choose **Selected stock** and then a stock to pin its path, or choose **Sector** and a sector. Unrelated paths are dimmed and softly blurred; rankings and the full-universe calculation stay intact. **Follow hover / touch** follows the pointer or finger without pinning a stock. **Distribution band** shows the 10th–90th percentile return band. Classic labels emphasis as Modern-only.

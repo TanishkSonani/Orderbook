@@ -3,7 +3,7 @@ import {bindHorizontalGesture,animatePanel} from './gestures.js';
 import {patchMarkup} from './render-utils.js';
 import {observedFlowPoints,sampleObservedFlow,observedFlowGeometry} from './observed-flow.js';
 import {summarizeSectors,rankSectors,sectorMetricValue} from './sector-summary.js';
-import {createStockChart} from './chart-loader.js';
+import {createStockChart,preloadStockCharts} from './chart-loader.js';
 import {layoutChartLabels} from './chart-labels.js';
 import {setupSignal} from './setup-signal.js';
 import {readScannerOptions} from './scanner-options.js';
@@ -23,7 +23,7 @@ function ensureHost(){
  document.body.appendChild(host);host.querySelector('.nr-flow-title').after(host.querySelector('.nr-sector-context'));
  visibility=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){if(entry.target.classList.contains('nr-flow'))scheduleDraw();else{const stock=stocks.find(s=>s.symbol===entry.target.dataset.miniStock);if(stock)mini(stock,entry.target);}}});visibility.observe(host.querySelector('.nr-flow'));
  host.querySelector('.nr-search input').oninput=event=>{query=event.target.value.trim().toUpperCase();search();};
- host.addEventListener('pointerover',event=>{const target=event.target.closest('[data-nr-stock]');if(target&&(target.dataset.nrStock!==hover||!popup||popup.hidden)){hover=target.dataset.nrStock;emphasize();if(matchMedia('(hover:hover)').matches){clearTimeout(hoverTimer);const symbol=hover;hoverTimer=setTimeout(()=>{if(hover===symbol)showPopup(symbol,target);},120);}}});
+ host.addEventListener('pointerover',event=>{const target=event.target.closest('[data-nr-stock]');if(target&&(target.dataset.nrStock!==hover||!popup||popup.hidden)){hover=target.dataset.nrStock;emphasize();if(matchMedia('(hover:hover)').matches){clearTimeout(hoverTimer);const symbol=hover;hoverTimer=setTimeout(()=>{if(hover===symbol)showPopup(symbol,target);},40);}}});
  host.addEventListener('pointerout',event=>{const target=event.target.closest('[data-nr-stock]');if(target&&!target.contains(event.relatedTarget)){clearTimeout(hoverTimer);scheduleClose();}if(!event.relatedTarget||!host.contains(event.relatedTarget)){hover='';emphasize();scheduleClose();}});
  host.addEventListener('click',event=>{const panel=event.target.closest('[data-nr-panel]');if(panel){selectMobilePanel(panel.dataset.nrPanel);return;}const toggle=event.target.closest('[data-nr-sector-toggle]');if(toggle){const open=host.classList.toggle('nr-sectors-open');toggle.setAttribute('aria-expanded',String(open));return;}const target=event.target.closest('[data-nr-stock]');if(target){if(matchMedia('(hover:hover)').matches)openDetail(target.dataset.nrStock,originFor(target));else showPopup(target.dataset.nrStock,target);return;}const sector=event.target.closest('[data-nr-sector]');if(sector){options={...options,emphasis:'sector',sector:sector.dataset.nrSector};emphasize();parent.postMessage({type:'orderbook-set-options',options:{emphasis:'sector',sector:sector.dataset.nrSector}},location.origin);}});
  host.addEventListener('keydown',event=>{const tab=event.target.closest('[data-nr-panel]');if(tab&&['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();const panels=['market','rankings','setups'],index=panels.indexOf(tab.dataset.nrPanel),next=event.key==='Home'?0:event.key==='End'?2:(index+(event.key==='ArrowRight'?1:2))%3;selectMobilePanel(panels[next]);host.querySelector('[data-nr-panel='+panels[next]+']').focus();return;}const target=event.target.closest('[data-nr-stock]');if(target&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail(target.dataset.nrStock);}});
@@ -60,6 +60,8 @@ function paint(){
  parent.postMessage({type:'orderbook-terminal-painted'},location.origin);
 }
 function values(stock){return observedFlowPoints(stock.flow);}
+let chartsPreloaded=false;
+function preparePopupCharts(){if(chartsPreloaded)return;chartsPreloaded=true;const preload=()=>preloadStockCharts().catch(()=>{chartsPreloaded=false;});if(globalThis.requestIdleCallback)requestIdleCallback(preload,{timeout:1500});else setTimeout(preload,0);}
 let drawFrame=0;function scheduleDraw(){if(drawFrame)return;drawFrame=requestAnimationFrame(()=>{drawFrame=0;draw();});}
 function draw(){
  if(!host||host.hidden)return;const box=host.querySelector('.nr-flow'),w=Math.max(280,Math.floor(box.clientWidth)),h=Math.max(180,Math.floor(box.clientHeight)),right=w-36,top=22,bottom=h-30,zero=(top+bottom)/2,upper=zero-top,lower=bottom-zero;let left=42;
@@ -80,7 +82,7 @@ function draw(){
  for(let i=0;i<=4;i++){const time=start+(end-start)*i/4;if(Number.isFinite(time))markup+='<text class="nr-axis" x="'+x(time)+'" y="'+(h-8)+'" text-anchor="middle">'+clock(time)+'</text>';}
  markup+='<circle class="nr-origin" cx="'+left+'" cy="'+zero+'" r="3"/><line class="nr-zero" x1="'+left+'" x2="'+(right+30)+'" y1="'+zero+'" y2="'+zero+'"/></svg>';patchMarkup(box,markup);
  for(const node of host.querySelectorAll('[data-mini-stock]')){const rect=node.getBoundingClientRect();if(rect.top<innerHeight&&rect.bottom>0){const stock=stocks.find(s=>s.symbol===node.dataset.miniStock);mini(stock,node);}}
- connections(endpoints,box);emphasize();
+ connections(endpoints,box);emphasize();preparePopupCharts();
 }
 function mini(s,node){
  const bars=s.bars;if(!bars?.length)return;const w=Math.max(40,Math.floor(node.clientWidth)),h=Math.max(40,Math.floor(node.clientHeight)),prices=bars.flatMap(b=>[b.high,b.low]),lo=Math.min(...prices,s.stop??Infinity),hi=Math.max(...prices,s.target1??-Infinity),span=hi-lo||1,y=value=>5+(hi-value)/span*(h-10),x=i=>4+i/Math.max(1,bars.length-1)*(w-8),pitch=(w-8)/Math.max(1,bars.length);let svg='<svg viewBox="0 0 '+w+' '+h+'" aria-label="Five-minute candles and structural order block">';
@@ -99,7 +101,14 @@ function connections(endpoints,box){
  patchMarkup(overlay,paths);
 }
 
-function emphasize(){if(!host)return;for(const node of host.querySelectorAll('.nr-path,.nr-endpoint,.nr-data-gap[data-nr-stock]')){const s=stocks.find(s=>s.symbol===node.dataset.nrStock),highlight=options.emphasis==='sector'?options.sector==='all'||s.sector===options.sector:options.emphasis==='selected'?(!hover||s.symbol===hover):true;node.classList.toggle('dimmed',!highlight);node.classList.toggle('highlighted',!!hover&&s.symbol===hover);}}
+function emphasize(){
+ if(!host)return;const symbol=options.focusSymbol||hover,stockMode=options.emphasis==='selected',sectorMode=options.emphasis==='sector',active=stockMode?!!symbol&&stocks.some(s=>s.symbol===symbol&&s.analysis?.available!==false):sectorMode&&options.sector!=='all'&&stocks.some(s=>s.sector===options.sector&&s.analysis?.available!==false),matches=s=>stockMode?s?.symbol===symbol:s?.sector===options.sector;
+ host.classList.toggle('nr-focus-active',active);host.classList.toggle('nr-focus-stock',active&&stockMode);
+ for(const node of host.querySelectorAll('.nr-path,.nr-endpoint,.nr-data-gap[data-nr-stock],.nr-connection')){const s=stocks.find(s=>s.symbol===node.dataset.nrStock);node.classList.toggle('dimmed',active&&!matches(s));node.classList.toggle('highlighted',active?matches(s):!!hover&&s?.symbol===hover);}
+ for(const node of host.querySelectorAll('.nr-stock,.nr-hero')){const s=stocks.find(s=>s.symbol===node.dataset.nrStock);node.classList.toggle('emphasis-muted',active&&!matches(s));node.classList.toggle('emphasis-focused',active&&matches(s));}
+ for(const node of host.querySelectorAll('[data-nr-sector]')){const selected=active&&sectorMode&&node.dataset.nrSector===options.sector;node.classList.toggle('nr-sector-selected',selected);node.setAttribute('aria-pressed',String(selected));}
+ const baseline=stocks[0]?.analysis?.window==='day'?'% from session open':'% from close before selected window',focus=active?(stockMode?'Stock: '+symbol:'Sector: '+options.sector):stockMode&&options.focusSymbol?options.focusSymbol+' · no aligned path':stockMode?'Hover or touch a stock to focus it':sectorMode?'Choose a sector to focus its stocks':options.emphasis==='distribution'?'10th–90th percentile band':'';host.querySelector('.nr-flow-title').textContent='Full-universe flow · '+baseline+(focus?' · '+focus:'');
+}
 async function loadBenchmark(){if(meta?.dataSource==='SYNTHETIC SAMPLE'){benchmark=null;host.querySelector('.nr-benchmark-state').textContent=options.benchmark?'Nifty comparison is disabled for synthetic sample data.':'';return;}const first=stocks.find(s=>s.flow&&s.analysis?.available!==false),key=options.benchmark&&first?[first.sessionDate,first.analysis.window,first.analysis.end].join('|'):'';if(key===benchmarkKey)return;benchmarkKey=key;const generation=++benchmarkGeneration;benchmark=null;scheduleDraw();const state=host.querySelector('.nr-benchmark-state');if(!key){state.textContent='';return;}state.textContent='Loading NIFTY 50 comparison…';try{const q=new URLSearchParams({date:first.sessionDate||istDate(first.bars[0].time),window:first.analysis.window,asOf:first.analysis.end-60000}),response=await fetch('/api/market/benchmark?'+q),data=await response.json();if(generation!==benchmarkGeneration)return;benchmark=data;state.textContent=data.available?'NIFTY 50 · same percentage-return baseline and timestamp window':('NIFTY 50 unavailable: '+(data.reason||data.error));scheduleDraw();}catch(error){if(generation===benchmarkGeneration)state.textContent='NIFTY 50 unavailable: '+error.message;}}
 function scheduleClose(){clearTimeout(closeTimer);closeTimer=setTimeout(closePopup,180);}
 function bindChartTouch(){

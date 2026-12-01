@@ -182,7 +182,7 @@ async function syncSourceTerminal(force=false){
  try{if(stocks[0]?.historyState==='summary'){frame.contentWindow.postMessage({type:'orderbook-board-summary',key,stocks:snapshot,status:yahooStatus},location.origin);
   if(!flowCache.has(token)){const params=new URLSearchParams({token,window:boardAnalysis?.window||scannerOptions.window});flowCache.set(token,fetch('/api/market/flow?'+params).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Flow unavailable');return data;}));while(flowCache.size>3)flowCache.delete(flowCache.keys().next().value);}
   const data=await flowCache.get(token);if(generation!==terminalSendGeneration||view!=='terminal'||token!==boardToken)return;
-  stocks=snapshot.map(stock=>({...stock,...data.stocks[stock.symbol]}));
+  if(data.analysis?.contentKey&&boardAnalysis?.contentKey?.split('|oi:')[0]!==data.analysis.contentKey){flowCache.delete(token);await reloadBoard();return;}stocks=snapshot.map(stock=>({...stock,...data.stocks[stock.symbol]}));
  }}catch(error){flowCache.delete(token);if(generation===terminalSendGeneration){yahooError=error.message;renderYahooStatus();}return;}
  lastTerminalKey=key;
  frame.contentWindow.postMessage({type:'orderbook-visibility',visible:true},location.origin);
