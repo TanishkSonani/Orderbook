@@ -25,7 +25,7 @@ export class BoardService{
  async board(options={},snapshot=this.market.snapshot()){
   const result=await this.analyze(snapshot,options),token=[snapshot.sessionDate,snapshot.revision,options.window||'day',result.cutoff,snapshot.recording?.capturedAt||'live'].join('|');
   this.snapshots.set(token,snapshot);while(this.snapshots.size>4)this.snapshots.delete(this.snapshots.keys().next().value);
-  return {kind:'board',analyzed:true,provider:this.market.provider?.descriptor||null,source:snapshot.source,revision:snapshot.revision,sessionDate:snapshot.sessionDate,status:snapshot.status,recording:snapshot.recording,token,analysis:{window:options.window||'day',cutoff:result.cutoff,available:result.rows.filter(s=>s.analysis.available).length,total:result.rows.length},stocks:result.rows};
+  return {kind:'board',analyzed:true,provider:this.market.provider?.descriptor||null,source:snapshot.source,revision:snapshot.revision,sessionDate:snapshot.sessionDate,status:snapshot.status,recording:snapshot.recording,token,analysis:{contentKey:result.contentKey,window:options.window||'day',cutoff:result.cutoff,available:result.rows.filter(s=>s.analysis.available).length,total:result.rows.length},stocks:result.rows};
  }
  pinned(token){const snapshot=this.snapshots.get(token);if(!snapshot)throw Object.assign(Error('This board revision expired; refresh the board.'),{status:409});return snapshot;}
  async flow(options={},snapshot=this.market.snapshot()){

@@ -16,6 +16,14 @@ test('board worker preserves full-universe rankings and pinned detail returns ex
 test('session deltas replay corrections and membership removals exactly across restarts',async()=>{
  const root=await mkdtemp(path.join(os.tmpdir(),'orderbook-session-'));try{const store=new SessionStore(root),first={source:'yahoo',sessionDate:stock.sessionDate,revision:1,status:{coverage:{available:2}},stocks:[stock,{...stock,symbol:'BETA'}]};await store.record(first);assert.equal(await store.record(first),null);const next={...first,revision:2,stocks:[{...stock,bars:[...bars.slice(0,-1),{...bars.at(-1),close:bars.at(-1).close+.5}]}]};await store.record(next);assert.deepEqual((await store.replay(stock.sessionDate,0)).stocks,first.stocks);const restarted=new SessionStore(root);assert.deepEqual((await restarted.replay(stock.sessionDate)).stocks,next.stocks);const manifest=await store.manifest(stock.sessionDate);assert.equal(manifest.captures.length,2);const file=path.join(root,stock.sessionDate,manifest.captures[0].file),bytes=await readFile(file);await writeFile(file,bytes.subarray(0,20));await assert.rejects(store.replay(stock.sessionDate));assert.throws(()=>store.folder('../outside'));}finally{assert.equal(path.dirname(root),path.resolve(os.tmpdir()));assert.match(path.basename(root),/^orderbook-session-/);await rm(root,{recursive:true,force:true});}
 });
+test('board content identity ignores transport refreshes but invalidates corrected chart history and analysis windows',async()=>{
+ const service=new BoardService({}),snapshot={stocks:[stock],revision:1,sessionDate:stock.sessionDate,status:{}};
+ const first=await service.board({},snapshot),refreshed=await service.board({},{...snapshot,revision:2,stocks:[{...stock,fetchedAt:999999}]});
+ assert.notEqual(first.token,refreshed.token);assert.equal(first.analysis.contentKey,refreshed.analysis.contentKey);assert.equal(first.stocks[0].chartKey,refreshed.stocks[0].chartKey);
+ const corrected=await service.board({},{...snapshot,revision:3,stocks:[{...stock,bars:bars.map((b,i)=>i===5?{...b,volume:b.volume+1}:b)}]});
+ assert.notEqual(first.analysis.contentKey,corrected.analysis.contentKey);assert.notEqual(first.stocks[0].chartKey,corrected.stocks[0].chartKey);
+ const windowed=await service.board({window:'15m'},snapshot);assert.notEqual(first.analysis.contentKey,windowed.analysis.contentKey);
+});
 test('provider adapters reject symbol/currency mismatches and invalid canonical candles',()=>{
  const p=new YahooProvider({});assert.equal(p.mapSymbol('M&M'),'M&M.NS');assert.throws(()=>p.validateSymbol({meta:{symbol:'BETA.NS'}},'ALPHA.NS'));assert.throws(()=>p.validateSymbol({meta:{currency:'USD'}},'ALPHA.NS'));assert.throws(()=>validateProviderStock({...stock,bars:[{...bars[0],low:1000}]},['ALPHA']));const neo=providerRegistry().find(p=>p.id==='kotak-neo');assert.equal(neo.configured,false);assert.equal(neo.capabilities.openInterest,false);
 });

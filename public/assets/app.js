@@ -126,7 +126,8 @@ async function pollYahoo(generation){
     if(status.revision!==yahooRevision&&(!market.length||!status.refreshing||Date.now()-yahooLastRead>1800)){
       const response=await fetch('/api/market/board?window='+scannerOptions.window);if(!response.ok)throw new Error('Could not load Yahoo candles from the local service.');
       const data=await readMarketResponse(response);if(source!=='yahoo'||generation!==yahooGeneration)return;
-      boardToken=data.token||'';boardAnalysis=data.analysis||null;market=data.stocks;yahooRevision=data.revision;yahooLastRead=Date.now();if(!await recalculate())return;initSectors();render();
+      const unchanged=!!snapshot.length&&!!data.analysis?.contentKey&&boardAnalysis?.contentKey===data.analysis.contentKey;
+      boardToken=data.token||'';boardAnalysis=data.analysis||null;market=data.stocks;yahooRevision=data.revision;yahooLastRead=Date.now();if(unchanged){for(const stock of snapshot)stock.boardToken=boardToken;renderYahooStatus();}else{if(!await recalculate())return;initSectors();render();}
     }else if(['orderblocks','liquidity','watchlist'].includes(view)&&!snapshot.length)render();else renderYahooStatus();
   }catch(error){if(source!=='yahoo'||generation!==yahooGeneration)return;yahooError=error.message;render();}
   if(source==='yahoo'&&generation===yahooGeneration)yahooTimer=setTimeout(()=>pollYahoo(generation),yahooStatus?.refreshing?1300:3000);
@@ -174,7 +175,7 @@ function drawVisibleCharts(synchronous=false){
 }
 let terminalSendGeneration=0;
 async function syncSourceTerminal(force=false){
- const frame=$('source-terminal'),key=source+'-'+terminalRevision;
+ const frame=$('source-terminal'),key=source+'-'+(boardAnalysis?.contentKey||terminalRevision);
  if(!frame?.contentWindow||frame.dataset.ready!=='true'||view!=='terminal'||(!force&&lastTerminalKey===key))return;
  const generation=++terminalSendGeneration,token=boardToken;let stocks=snapshot;
  try{if(stocks[0]?.historyState==='summary'){frame.contentWindow.postMessage({type:'orderbook-board-summary',key,stocks:snapshot,status:yahooStatus},location.origin);

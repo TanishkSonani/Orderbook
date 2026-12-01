@@ -119,3 +119,15 @@ Classic is now the default; explicitly saved Modern preferences persist. Modern 
 Modern phone layouts now expose one Market/Rankings/Setups panel at a time. Its Market graph fits the remaining viewport at 320×640, 360×740, 390×844 and 412×915 without horizontal or outer vertical overflow. Longer setup lists scroll within their panel. A full navigation disclosure replaces clipped page links, controls have larger touch areas, and Options uses a bottom sheet. Classic station navigation, all eight page widths, stock drilldown, timeframe preservation and themes were checked in a touch-enabled browser profile; desktop fit/navigation checks still pass.
 
 A fresh audit of the default Classic phone terminal measured performance 63, LCP 4.98 s, TBT 648 ms and CLS 0.0183; accessibility, best practices and SEO were 100. This is a single local simulated run and a different initial renderer from the 2.0.0 Modern measurements. The work improves phone layout and interaction, but does not establish a green mobile performance score or real-device smoothness.
+
+## Data refresh continuity (2.0.5)
+
+Classic prepares the next model, flow layers and cards cooperatively while the current frame keeps animating, then swaps the completed frame. A newer refresh cancels obsolete preparation. Particle progress and the animation canvas survive data updates. This also removes the redundant final redraw of every prepared tile.
+
+Modern patches existing stock paths, cards and connection elements instead of replacing their animated DOM nodes. Repeated requests to paint are combined within a browser frame. Home preserves existing content nodes, and detail charts update the last candle/appended candles without resetting the entire series. Historical corrections still trigger a full series reset, preserving the selected timeframe and viewed range.
+
+Board and per-stock content keys ignore transport timestamps. Identical data no longer triggers a terminal rebuild or repeats a detail-history request; genuine candle, baseline, window and derivatives changes still invalidate the affected data.
+
+Controlled local Edge tests used a 1600×1000 viewport, 218 genuine cached stock records and a browser-only one-cent candle correction, with API polling blocked after loading to isolate the refresh. The installed 2.0.4 baseline showed a maximum animation-frame gap of about 483 ms in Classic and 117 ms in Modern. Follow-up runs measured roughly 133–167 ms in Classic and 33–83 ms in Modern; Modern recorded no JavaScript long tasks in those runs. Classic still has occasional paint/layout costs and is not guaranteed to maintain 60 fps. These are local observations, not live-market or real-device guarantees, and do not replace the Lighthouse results above.
+
+Browser checks cover animation node identity, completed six-card refreshes, cancellation of rapid successive updates, resizing/themes during refresh, route return, mobile layout switching, and incremental 15-minute candles with the viewed range preserved. The automated suite contains 123 passing tests.

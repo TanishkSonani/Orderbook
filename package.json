@@ -1,6 +1,6 @@
 {
   "name": "orderbook",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "private": true,
   "type": "module",
   "description": "Full-universe NSE F&O stock analysis with structural order blocks, validated derivatives imports and recorded sessions.",

@@ -367,7 +367,9 @@ function obPeek(q) {
 const NT = 375; // 1-min steps 09:15 -> 15:30
 
 function applyYahooModel(M) {
-  M.stocks.forEach(s=>{
+  for(const s of M.stocks)applyYahooStock(M,s);return M;
+}
+function applyYahooStock(M,s){
     const a=s.local,bars=a.bars,first=bars[0],last=bars.at(-1),origin=first.time;
     const arrays=['O','H','Lo','C','V','P','pct','vwap'];arrays.forEach(k=>s[k]=new Float64Array(NT+1));
     let i=0,pv=0,vol=0,seen=-1,vw=first.open;
@@ -382,23 +384,30 @@ function applyYahooModel(M) {
     const span=Math.max(60000,last.time-origin+60000);s.ub=s.ubPlume=a.zone?clamp((a.zone.time-origin)/span,0,1):0;s.ubPlumeEnd=a.zone?clamp(((a.zone.confirmedTime??a.zone.time)-origin)/span,0,1):0;s.secChg=M.secMap[s.sec]?.chg||0;s.vwapHold=a.direction==='bullish'?a.price>=a.vwap:a.price<=a.vwap;
     s.oi=0;s.delta=0;s.signal=window.OrderbookUI.setupSignal(a);s.bu=s.signal.label;s.pips=[!!a.zone,!a.choppy,a.direction==='bullish'?a.price>a.vwap:a.price<a.vwap,a.relativeVolume>1,a.efficiency>.45];
     const vap=n=>{const bins=new Float64Array(n),range=a.high-a.low||1;for(const b of bars){const lo=Math.max(0,Math.floor((b.low-a.low)/range*n)),hi=Math.min(n-1,Math.floor((b.high-a.low)/range*n));for(let j=lo;j<=hi;j++)bins[j]+=b.volume/(hi-lo+1);}const max=Math.max(...bins)||1,poc=bins.indexOf(Math.max(...bins));return {bins:Float64Array.from(bins,v=>v/max),poc,lo:a.low,hi:a.high};};for(const [key,count]of [['vap18',18],['vap24',24]])Object.defineProperty(s,key,{configurable:true,get(){const value=vap(count);Object.defineProperty(s,key,{value,configurable:true});return value;}});
-  });
-  return M;
 }
 
-function buildModel(D){
+function modelSkeleton(D){
  const stocks=D.stocks.map(stock=>({...stock}));
  if(stocks.some(stock=>!stock.local))throw Error('Terminal requires analyzed OHLCV stocks');
  const lanes=window.OrderbookUI.orderFlowLanes(stocks),bulls=lanes.filter(s=>s.g==='bull'),bears=lanes.filter(s=>s.g!=='bull').reverse();
  lanes.forEach((s,i)=>{s.lane=i;s.side=s.g==='bull'?1:-1;s.sel=!!s.top;s.event=false;s.pick=0;});
  const M={D,stocks,lanes,bulls,bears,bySym:Object.fromEntries(stocks.map(s=>[s.s,s])),secMap:Object.fromEntries(D.sectors.map(s=>[s.sec,s])),nBull:bulls.length,nBear:bears.length,nBullAll:bulls.length,nBearAll:bears.length,eventSym:''};
- applyYahooModel(M);
+ return M;
+}
+function finishModel(M){
+ const {bulls,bears,stocks}=M;
  const picks=list=>list.filter(s=>s.local.leader).sort((a,b)=>a.local.leaderRank-b.local.leaderRank).slice(0,3);
  M.buyPicks=picks(bulls);M.sellPicks=picks(bears);for(const list of [M.buyPicks,M.sellPicks])list.forEach((s,i)=>s.pick=i+1);
  const columns=(list,picks)=>{const rest=list.filter(s=>s.sel&&!picks.includes(s));return {c1:picks.slice(),c2:rest.slice(0,4),c3:rest.slice(4,9),c4:rest.slice(9)};};
  M.mos={bull:columns(bulls,M.buyPicks),bear:columns(bears,M.sellPicks)};M.selected=stocks.filter(s=>s.sel);return M;
 }
 
+function buildModel(D){return finishModel(applyYahooModel(modelSkeleton(D)));}
+async function buildModelCooperatively(D,current){
+ const model=modelSkeleton(D);let start=performance.now();
+ for(const stock of model.stocks){if(!current())return null;applyYahooStock(model,stock);if(performance.now()-start>4){await refreshYield();start=performance.now();}}
+ return finishModel(model);
+}
 /* ================= layout(Hd): every rect & y ================= */
 const CREST2_DY = 46;
 function layout(Hd, M) {
@@ -880,7 +889,7 @@ function* plumePhases(M, G, wrap) {
     }
     yield;
   }
-  for (let c = 1; c < NC; c++) for (let k = 0; k < NR; k++) I[c][k] = Math.max(I[c][k], 0.88 * I[c - 1][k]);
+  for (let c = 1; c < NC; c++) {for (let k = 0; k < NR; k++) I[c][k] = Math.max(I[c][k], 0.88 * I[c - 1][k]);if(c%16===0)yield;}
   // heat to offscreen
   const heat = document.createElement('canvas'); heat.__obMappedPalette=true; heat.width = cv.width; heat.height = cv.height;
   const h = heat.getContext('2d'); h.setTransform(pixelScale, 0, 0, pixelScale, -X0 * pixelScale, -Y0 * pixelScale);
@@ -937,10 +946,12 @@ function* plumePhases(M, G, wrap) {
   h.lineTo(66,yT);h.closePath();h.fill();h.restore();
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(heat, 0, 0);
+  yield;
   const glow = blurCopy(heat, 6 * pixelScale);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.drawImage(glow, 0, 0);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // rack focus (blur left part)
+  yield;
   const rf = blurCopy(heat, 2 * pixelScale); const rc = rf.getContext('2d');
   rc.globalCompositeOperation = 'destination-in';
   const gx0 = (66 - X0) * pixelScale, gx1 = (260 - X0) * pixelScale; const gr = rc.createLinearGradient(gx0, 0, gx1, 0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -949,6 +960,7 @@ function* plumePhases(M, G, wrap) {
   ctx.restore();
 
   // SMC origin boxes (+ extension bands to NOW)
+  yield;
   M.selected.forEach(s => {
     if (s.event) return; const side = s.side; const pk = !!s.pick;
     const cb = Math.floor((s.ubPlume || s.ub) * NC);
@@ -2112,8 +2124,8 @@ function chainFor(s) {
   return { segs, herd: false, y, tile: t, ticket: tk };
 }
 function buildFx() {
-  const wrap = $('#fxWrap'); wrap.innerHTML = '';
-  const o = stageCanvas(wrap, 0, 0, 1920, G.Hd, ''); o.cv.id = 'cvFx'; FX.cv = o.cv; FX.ctx = o.ctx;
+  const progress=new Map();for(const particle of FX.parts||[]){const path=FX.paths[particle.pi];if(path)progress.set(path.kind+'|'+path.s.s+'|'+particle.ordinal,particle.d/(path.p.L||1));}
+  const wrap=$('#fxWrap');if(!FX.cv||FX.cv.width!==Math.round(1920*S.k)||FX.cv.height!==Math.round(G.Hd*S.k)){wrap.replaceChildren();const o=stageCanvas(wrap,0,0,1920,G.Hd,'');o.cv.id='cvFx';FX.cv=o.cv;FX.ctx=o.ctx;}
   FX.sprites = { 1: glowSprite(SC[1], 5), '-1': glowSprite(SC[-1], 5), w: glowSprite('232,241,255', 6), a: glowSprite('255,176,32', 5) };
   // particle paths
   FX.paths = []; const cw = 524 / 125;
@@ -2127,9 +2139,9 @@ function buildFx() {
   FX.spine = polyPath(spinePts(G).pts.map(p => [p[0], p[1]]));
   const cap = S.stacked ? 80 : 280;
   FX.parts = []; const r = mulberry32(7);
-  FX.paths.forEach((pa, i) => { for (let k = 0; k < pa.n; k++) FX.parts.push({ pi: i, d: r() * pa.p.L, a: 0.5 + 0.5 * r(), k0: k === 0 }); });
+  FX.paths.forEach((pa, i) => { for (let k = 0; k < pa.n; k++) FX.parts.push({ pi: i, ordinal:k, d: (progress.get(pa.kind+'|'+pa.s.s+'|'+k)??r()) * pa.p.L, a: 0.5 + 0.5 * r(), k0: k === 0 }); });
   if (FX.parts.length > cap) FX.parts.length = cap;
-  FX.pT0 = 0;   // the flow's frame timing restarts after every rebuild
+  // Keep the animation clock running across refreshes.
   FX.nodeD = { nNow: 524, nGate: 624, nLens: FX.spine.cum[FX.spine.pts.findIndex(p => p[0] >= 810 && Math.abs(p[1] - G.yS) < .5)] || 760, nReactor: FX.spine.L };
 }
 function flash(x, y, r, rgb, dur, a = 1) { FX.flashes.push({ x, y, r, rgb, t0: performance.now(), dur, a }); }
@@ -4976,17 +4988,16 @@ function computeScale(){
 }
 let stageBuildGeneration=0,stageBuilding=false;
 const yieldPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-async function buildTilesProgressive(model,geometry,root){
- const current=()=>M===model&&G===geometry;let start=performance.now();const pause=async()=>{if(performance.now()-start>6){await new Promise(resolve=>setTimeout(resolve,0));start=performance.now();}};
- root.innerHTML='';for(const tile of geometry.tiles){if(!current())return;buildTile(model,tile,root,'stage',true);await pause();}
+async function buildTilesProgressive(model,geometry,root,current=()=>M===model&&G===geometry,run=fn=>fn()){let start=performance.now();const pause=async()=>{if(performance.now()-start>6){await new Promise(resolve=>setTimeout(resolve,0));start=performance.now();}};
+ root.innerHTML='';for(const tile of geometry.tiles){if(!current())return;run(()=>buildTile(model,tile,root,'stage',true));await pause();}
  const columns={};for(const tile of geometry.tiles)if(tile.tkFit)(columns[tile.key]??=[]).push(tile);
  for(const list of Object.values(columns)){const size=Math.min(...list.map(tile=>tile.tkFit.fs));for(const tile of list){tile.tkFit=tickerFit(tile.s.s,size,tile.sp.tkAvail,tile.sp.floor);applyTicker(tile.tkEl,tile.tkFit);}}
- for(const tile of geometry.tiles){if(!current())return;if(tile.plate)readTilePlate(tile);await pause();}
- for(const tile of geometry.tiles){if(!current())return;if(tile.plate)finishTile(tile);await pause();}
+ for(const tile of geometry.tiles){if(!current())return;if(tile.plate)run(()=>readTilePlate(tile));await pause();}
+ for(const tile of geometry.tiles){if(!current())return;if(tile.plate)run(()=>finishTile(tile));await pause();}
 }
-async function buildTicketsProgressive(model,geometry,root){
- root.innerHTML='';for(const ticket of geometry.tickets){if(M!==model||G!==geometry)return;if(ticket.event)buildAnomaly(model,ticket,root,'stage');else buildTicket(model,ticket,root,'stage');await new Promise(resolve=>setTimeout(resolve,0));}
- for(const ticket of geometry.tickets){if(M!==model||G!==geometry)return;ticket.event?fitAnom(ticket.el):fitTicket(ticket);await new Promise(resolve=>setTimeout(resolve,0));}
+async function buildTicketsProgressive(model,geometry,root,current=()=>M===model&&G===geometry,run=fn=>fn()){
+ root.innerHTML='';for(const ticket of geometry.tickets){if(!current())return;run(()=>{if(ticket.event)buildAnomaly(model,ticket,root,'stage');else buildTicket(model,ticket,root,'stage');});await new Promise(resolve=>setTimeout(resolve,0));}
+ for(const ticket of geometry.tickets){if(!current())return;run(()=>ticket.event?fitAnom(ticket.el):fitTicket(ticket));await new Promise(resolve=>setTimeout(resolve,0));}
 }
 function stagePhases(progressive=false){
  const st=$('#stage'),keep=obFindKeep();FX.hover=null;FX.pinned=null;PH.deferred?.cancel();PH.deferred=null;PH.gen++;
@@ -5054,6 +5065,7 @@ function lateFonts() {
 }
 window.addEventListener('orderbook-layout-change',()=>rerender(true));
 function rerender(resize) {
+  refreshGeneration++;
   if(!OBF_FEED.data)return;
   if(nativeView())return;
   if(!M)M=buildModel(OBF_FEED.data);
@@ -5065,9 +5077,40 @@ function rerender(resize) {
     if (S.stacked) { if (typeof renderStack === 'function') renderStack(); }
     else { renderStage(); if (typeof settleShow === 'function') settleShow(); }
   } catch (e) { console.warn('rerender failed', e); }
+  if(M?.D!==OBF_FEED.data)setTimeout(()=>OBF_FEED.onUpdate(OBF_FEED.data),0);
 }
-OBF_FEED.onUpdate = function (d) {if(nativeView())return; if (FX.show) { setTimeout(() => { if (OBF_FEED.data === d) OBF_FEED.onUpdate(d); }, 300); return; }
-  let m2; try { m2 = buildModel(d); } catch (e) { console.warn('model failed', e); return; } M = m2; C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5)); if (OB_PEEK) { if (PEEK) obPeek(PEEK); } else rerender(); };
+// Refresh preparation never exposes a partially built model to the animation loop.
+let refreshGeneration=0;
+const refreshYield=()=>globalThis.scheduler?.yield?globalThis.scheduler.yield():new Promise(resolve=>setTimeout(resolve,0));
+async function refreshTerminal(d){
+ const generation=++refreshGeneration,scale=S.k,height=S.Hd,theme=document.documentElement.dataset.theme;
+ const current=()=>generation===refreshGeneration&&OBF_FEED.data===d&&scale===S.k&&height===S.Hd&&theme===document.documentElement.dataset.theme&&!window.OrderbookNative?.active;
+ const model=await buildModelCooperatively(d,current);if(!model||!current()){if(generation===refreshGeneration&&OBF_FEED.data===d&&!window.OrderbookNative?.active)setTimeout(()=>OBF_FEED.onUpdate(d),0);return;}
+ if(S.stacked||OB_PEEK){M=model;C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5));if(OB_PEEK){if(PEEK)obPeek(PEEK);}else renderStack();return;}
+ const geometry=layout(S.Hd,model);geometry.paletteName=theme;
+ const run=fn=>{const oldM=M,oldG=G;M=model;G=geometry;try{return fn();}finally{M=oldM;G=oldG;}};
+ let nextPulse;
+ const roots={};for(const id of ['plumeWrap','ladderWrap','chips','nodes','bridges','tiles','tickets','crest']){roots[id]=document.createElement('div');if(id==='tiles'||id==='tickets'||id==='crest'){Object.assign(roots[id].style,{position:'absolute',inset:'0',visibility:'hidden',pointerEvents:'none',contain:'layout style'});$('#'+id).append(roots[id]);}}
+ try{
+  run(()=>drawAxis(model,geometry,roots.plumeWrap));await refreshYield();
+  const phases=plumePhases(model,geometry,roots.plumeWrap);let step,start=performance.now();
+  do{if(!current())return;step=run(()=>phases.next());if(performance.now()-start>4){await refreshYield();start=performance.now();}}while(!step.done);
+  for(const task of [()=>drawWalls(model,geometry,roots.plumeWrap),()=>buildChips(model,geometry,roots.chips),()=>drawLadder(model,geometry,roots.ladderWrap),()=>drawLens(model,geometry,roots.ladderWrap,null),()=>drawSpine(model,geometry,roots.ladderWrap),()=>buildNodes(model,geometry,roots.nodes),()=>buildBridges(model,geometry,roots.bridges)]){if(!current())return;run(task);await refreshYield();}
+  await buildTilesProgressive(model,geometry,roots.tiles,current,run);if(!current())return;
+  await buildTicketsProgressive(model,geometry,roots.tickets,current,run);if(!current())return;
+  const oldPulse=PULSE;try{run(()=>buildCrest(model,geometry,roots.crest));nextPulse=PULSE;}finally{PULSE=oldPulse;}
+  // Complete the card counters before the prepared cards become visible.
+  for(const ticket of geometry.tickets){ticket.el?.querySelectorAll('circle.fg').forEach(c=>{c.style.strokeDashoffset=(+c.dataset.c*(1-+c.dataset.v/100)).toFixed(2);});ticket.el?.querySelectorAll('.pc[data-v]').forEach(p=>p.textContent=pctStr(+p.dataset.v));}
+  await refreshYield();if(!current())return;
+  const keep=obFindKeep();FX.hover=null;FX.pinned=null;$('#stage').classList.remove('brush');$('#inspector')?.classList.remove('on');
+  M=model;G=geometry;C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5));
+  for(const [id,root]of Object.entries(roots)){$('#'+id).replaceChildren(...root.childNodes);if(id==='ladderWrap')$('#'+id)._lens=root._lens;}
+  PULSE=nextPulse;if(PULSE)requestAnimationFrame(t=>obPulseFrame(PULSE,t));afterRender();obFindRestore(keep);
+  performance.mark('orderbook-refresh-painted');parent.postMessage({type:'orderbook-terminal-painted'},location.origin);
+ }finally{roots.tiles.remove();roots.tickets.remove();roots.crest.remove();if(generation===refreshGeneration&&OBF_FEED.data===d&&!current())setTimeout(()=>OBF_FEED.onUpdate(d),0);}
+}
+OBF_FEED.onUpdate=function(d){if(window.OrderbookNative?.active)return;if(FX.show||stageBuilding){setTimeout(()=>{if(OBF_FEED.data===d)OBF_FEED.onUpdate(d);},300);return;}refreshTerminal(d).catch(error=>console.warn('refresh failed',error));};
+
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!window.OrderbookNative?.active&&G&&!S.stacked&&!FX.running){FX.running=true;FX.last=0;requestAnimationFrame(fxLoop);}});
 OBF_FEED.ready.then(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot(); });
 
