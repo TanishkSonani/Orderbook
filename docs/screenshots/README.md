@@ -1,6 +1,6 @@
 # Product screenshot gallery
 
-Modern terminal captures were refreshed for 2.0.1. Home and detail screenshots were refreshed for 2.0.0; unchanged journal, watchlist and sector panels retain earlier captures. Images use isolated browser profiles. Unless a caption states otherwise, market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
+Classic terminal captures were refreshed for 2.0.5 using the recorded 27 November session. Modern terminal captures were refreshed for 2.0.1. Home and detail screenshots were refreshed for 2.0.0; unchanged journal, watchlist and sector panels retain earlier captures. Images use isolated browser profiles. Unless a caption states otherwise, market views use Yahoo Finance candles for **27 November 2026**, with **218/218 eligible stock underlyings** loaded. This is a historical documentation session, not a live quote stream.
 
 Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some panels are captured at their full content height. Journal entries and the example trading results are **fictional documentation data**, not personal trades or performance claims.
 
@@ -8,11 +8,19 @@ Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some p
 
 ![Home dashboard in dark mode](home-dark.png)
 
-## Full terminal — dark
+## Classic terminal — dark (2.0.5)
+
+![Default Classic terminal with flow, sectors, rankings and six leader cards in dark mode](classic-terminal-dark.png)
+
+## Classic terminal — light (2.0.5)
+
+![Default Classic terminal showing the same recorded session in light mode](classic-terminal-light.png)
+
+## Modern terminal — dark
 
 ![Full F&O terminal in dark mode](terminal-dark.png)
 
-## Full terminal — light
+## Modern terminal — light
 
 ![Full F&O terminal in light mode](terminal-light.png)
 

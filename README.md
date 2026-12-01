@@ -9,7 +9,7 @@
 
 Orderbook is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
 
-![Orderbook dark terminal showing the full F&O scan, directional flow, ranked stocks and six setup cards](docs/screenshots/terminal-dark.png)
+![Modern dark terminal showing the full F&O scan, directional flow, ranked stocks and six setup cards](docs/screenshots/terminal-dark.png)
 
 [Get started](setup.md) · [Trader guide](docs/trader-guide.md) · [Data & calculations](docs/data-and-calculations.md) · [Developer guide](docs/developer-guide.md) · [All screenshots](docs/screenshots/README.md)
 
@@ -41,6 +41,18 @@ Orderbook is a local-first market analysis terminal for traders who want one vie
 Orderbook does **not** place orders or connect to a brokerage account.
 
 ## Product tour
+
+### Classic terminal — the default view
+
+Classic brings the full-universe flow chart, sector labels, ranked boards and three bullish/three bearish leader cards into one screen. These captures use the recorded **27 November 2026** session with **218/218 stocks**, shown in version **2.0.5**. Choose **Display options → Layout** to switch between Classic and Modern.
+
+**Dark mode**
+
+![Classic terminal in dark mode with the full-universe flow chart, ranked boards and six leader cards](docs/screenshots/classic-terminal-dark.png)
+
+**Light mode**
+
+![Classic terminal in light mode with the same recorded session and six leader cards](docs/screenshots/classic-terminal-light.png)
 
 ### Start with the whole board
 
