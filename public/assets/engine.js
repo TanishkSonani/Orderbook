@@ -1,3 +1,4 @@
+import {istDate} from './exchange-calendar.js';
 import {calculateConviction} from './conviction.js';
 // Independent, transparent analytics. These are not OrderBlock's private formulas.
 export const sum = a => a.reduce((s,x)=>s+x,0);
@@ -148,7 +149,7 @@ export function importMarketData(text,filename='data.json'){
     const seen=new Set();
     const bars=item.bars.map((b,i)=>{
       const raw=b.time??b.timestamp??b.datetime??b.date;
-      if(typeof raw==='string'&&/^\d{4}-\d\d-\d\d/.test(raw)&&!/(?:Z|[+-]\d\d:\d\d)$/i.test(raw))throw new Error(`${symbol}: ISO timestamps need an explicit timezone (Z or +05:30).`);
+      if(typeof raw==='string'&&Number.isNaN(Number(raw))&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(raw))throw new Error(`${symbol}: ISO timestamps need an explicit timezone (Z or +05:30).`);
       let time=typeof raw==='number'?raw:!Number.isNaN(Number(raw))&&String(raw).trim()?Number(raw):Date.parse(raw);
       if(time>0&&time<1e12)time*=1000;
       const bar={time,open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume??0)};
@@ -159,7 +160,7 @@ export function importMarketData(text,filename='data.json'){
     if(!Number.isFinite(previousClose)||previousClose<=0)throw new Error(`${symbol}: previousClose must be positive.`);
     return {symbol,name:String(item.name||symbol).slice(0,100),sector:String(item.sector||'OTHER').toUpperCase().slice(0,35),previousClose,...(typeof item.eventRisk==='boolean'?{eventRisk:item.eventRisk}:{}),bars};
   });
-  const sessionDates=new Set(imported.flatMap(s=>s.bars.map(b=>new Date(b.time+19800000).toISOString().slice(0,10))));
+  const sessionDates=new Set(imported.flatMap(s=>s.bars.map(b=>istDate(b.time))));
   if(sessionDates.size>1)throw new Error('Import one trading session at a time. All candles must be on the same date in Asia/Kolkata.');
   return imported;
 }

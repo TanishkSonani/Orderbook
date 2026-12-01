@@ -19,8 +19,21 @@ const special = {
  '2026-02-01':{name:'Union Budget special session',open:555,close:930},
  '2026-11-08':{name:'Muhurat trading',open:860,close:930},
 };
-export const istDate = time => new Date(time+19800000).toISOString().slice(0,10);
-export const minuteOfDay = time => {const d=new Date(time+19800000);return d.getUTCHours()*60+d.getUTCMinutes();};
+export const MARKET_TIME_ZONE='Asia/Kolkata';
+export const IST_OFFSET_MS=19800000;
+export const istDate = (time=Date.now()) => new Date(time+IST_OFFSET_MS).toISOString().slice(0,10);
+export const minuteOfDay = (time=Date.now()) => {const d=new Date(time+IST_OFFSET_MS);return d.getUTCHours()*60+d.getUTCMinutes();};
+export const sessionTimestamp=(date,minute=0)=>Date.parse(date+'T00:00:00+05:30')+minute*60000;
+const stamp=new Intl.DateTimeFormat('en-GB',{timeZone:MARKET_TIME_ZONE,day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const formatISTTimestamp=value=>stamp.format(new Date(value))+' IST';
+export const istGreeting=(time=Date.now())=>minuteOfDay(time)<720?'morning':minuteOfDay(time)<1080?'afternoon':'evening';
+export function latestTradingSession(now=Date.now()){
+ let date=istDate(now),session=exchangeSession(date);if(!session.trading||now<sessionTimestamp(date,session.open))do{date=new Date(sessionTimestamp(date)-86400000+43200000).toISOString().slice(0,10);session=exchangeSession(date);}while(!session.trading);
+ return {...session,openAt:sessionTimestamp(date,session.open),closeAt:sessionTimestamp(date,session.close)};
+}
+export function nextTradingOpen(now=Date.now()){
+ let date=istDate(now),session=exchangeSession(date);while(!session.trading||sessionTimestamp(date,session.open)<=now){date=new Date(sessionTimestamp(date)+86400000+43200000).toISOString().slice(0,10);session=exchangeSession(date);}return sessionTimestamp(date,session.open);
+}
 export const clockMinute = minute => `${String(Math.floor(minute/60)).padStart(2,'0')}:${String(minute%60).padStart(2,'0')}`;
 export function exchangeSession(date){
  const verified=date.startsWith('2026-'),exception=special[date];

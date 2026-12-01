@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-3.0.1-5B6EF5)
+![Version](https://img.shields.io/badge/version-3.1.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-1-009C6D)
 
 Orderblock is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -12,6 +12,10 @@ Orderblock is a local-first market analysis terminal for traders who want one vi
 ![Modern dark terminal showing the full F&O scan, directional flow, ranked stocks and six setup cards](docs/screenshots/terminal-dark.png)
 
 [Get started](setup.md) · [Trader guide](docs/trader-guide.md) · [Data & calculations](docs/data-and-calculations.md) · [Developer guide](docs/developer-guide.md) · [All screenshots](docs/screenshots/README.md)
+
+## Market time and data fetching
+
+Market logic and displayed trading dates use **IST**, independently of hosting or browser region. One shared backend scan runs during exchange hours, with a closing catch-up and bounded recovery. Complete closing data sleeps until the next session. See [the fetching policy](docs/market-time-and-fetching.md).
 
 ## New in 3.0
 

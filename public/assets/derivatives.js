@@ -1,5 +1,6 @@
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const unavailable=(reason,extra={})=>({available:false,reason,...extra});
+import {istDate} from './exchange-calendar.js';
 const day=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;
 export function validateDerivativeSnapshot(input){
  if(input?.dataType&&input.dataType!=='snapshot')throw Error('Use the exchange EOD importer for end-of-day data; it cannot supply intraday OI snapshots.');
@@ -10,7 +11,7 @@ export function validateDerivativeSnapshot(input){
  const seen=new Set(),contracts=input.contracts.map(contract=>{
   const c={...contract};
   if(typeof c.symbol!=='string'||!/^[A-Z0-9&._-]{1,35}$/.test(c.symbol)||!day(c.expiry))throw Error('Invalid underlying symbol or expiry.');
-  if(c.expiry<new Date(input.at+19800000).toISOString().slice(0,10))throw Error('Expired contract in current snapshot.');
+  if(c.expiry<istDate(input.at))throw Error('Expired contract in current snapshot.');
   if(!finite(c.price)||c.price<=0||!finite(c.oi)||c.oi<0||!Number.isSafeInteger(c.lotSize)||c.lotSize<1)throw Error('Positive price/lot size and non-negative OI are required.');
   if(!Number.isSafeInteger(c.oi))throw Error('OI must be a safe whole-number count in the declared unit.');
   if(!['contracts','underlying'].includes(c.oiUnit))throw Error('OI unit must be contracts or underlying.');

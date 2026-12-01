@@ -1,3 +1,4 @@
+import {istDate,IST_OFFSET_MS,minuteOfDay} from '../exchange-calendar.js';
 import {readScoped,saveScoped} from '../account-storage.js';
 import {priceCandles} from '../price-candles.js';
 import {selectAnalysisWindow} from '../analysis-options.js';
@@ -33,8 +34,8 @@ function tape(s){
  return {o:bars.map(b=>b.open),h:bars.map(b=>b.high),l:bars.map(b=>b.low),c:bars.map(b=>b.close),v:bars.map(b=>b.volume),w:vw,hist,b:s.zone?at(s.zone.time):-1,g:s.zone?at(s.zone.time):-1,u:s.zone?at(s.zone.formedTime??s.zone.time):-1,iv:5};
 }
 function convert(stocks,status){
- const ranked=stocks.map(s=>({...s,name:displayText(s.name),sector:displayText(s.sector)})),sectors=new Map(),last=Math.max(...stocks.map(s=>s.lastCandleAt??s.bars.at(-1).time)),day=stocks[0].sessionDate||new Date(last+19800000).toISOString().slice(0,10);
- const now=new Date(last+19800000),clock=now.toISOString().slice(11,19),elapsed=Math.max(1,now.getUTCHours()*60+now.getUTCMinutes()-555+1);
+ const ranked=stocks.map(s=>({...s,name:displayText(s.name),sector:displayText(s.sector)})),sectors=new Map(),last=Math.max(...stocks.map(s=>s.lastCandleAt??s.bars.at(-1).time)),day=stocks[0].sessionDate||istDate(last);
+ const now=new Date(last+IST_OFFSET_MS),clock=now.toISOString().slice(11,19),elapsed=Math.max(1,minuteOfDay(last)-555+1);
  const data=ranked.map(s=>{
   const sector=sectors.get(s.sector)||{sec:s.sector,chg:0,n:0,up:0};sector.chg+=(s.price/s.bars[0].open-1)*100;sector.n++;sector.up+=s.change>=0;sectors.set(s.sector,sector);
   return {s:s.symbol,n:s.name,sec:s.sector,g:s.direction==='bullish'?'bull':'bear',p:s.percentile/100,c:s.change,l:s.price,o:s.previousClose,cp:s.changeValue,w:s.relativeVolume||1,top:s.leader||!s.choppy&&s.rank>0&&s.rank<=20,local:s,x:s.zone?{z:[s.zone.low,s.zone.high],e:[s.zoneLevel,s.zoneLevel,s.zoneLevel],sl:s.stop,t:[s.target1,s.target2],op:[s.target2,s.target2],a:s.atr,hl:[s.high,s.low],vw:s.vwap,k:tape(s)}:null};

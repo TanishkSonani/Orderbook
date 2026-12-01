@@ -3,11 +3,11 @@ import {mountMobileNavigation} from './mobile-ui.js';
 import {readScannerOptions,normalizeScannerOptions} from './scanner-options.js';
 import {hydrateChartStock,peekChartStock} from './chart-data.js';
 import {marketPageState,setPageState} from './loading-ui.js';
-import {refreshOnConnect} from './refresh-policy.js';
+import {refreshOnConnect,marketPollDelay} from './refresh-policy.js';
 import {MARKET_MEDIA_TYPE,readMarketResponse} from './market-wire.js';
 import {createDetailNavigation,detailNavigationState} from './detail-navigation.js';
 import {createMarketAnalyzer} from './market-analyzer.js';
-import {exchangeSession} from './exchange-calendar.js';
+import {exchangeSession,istDate} from './exchange-calendar.js';
 import {createRankTracker,rankMovementText} from './rank-movement.js';
 import {sortStocks} from './stock-order.js';
 import {netTradePnL} from './journal-analytics.js';
@@ -46,6 +46,7 @@ let scannerOptions=readScannerOptions(),boardToken='',boardAnalysis=null,recordi
 const flowCache=new Map();
 let yahooInitialLoading=true;
 let terminalRevision=0,lastTerminalKey=null,detailNavigation=null;
+let yahooPollGeneration=null;
 let stockChart=null,resizeTimer=null,yahooStatus=null,yahooRevision=-1,yahooTimer=null,yahooGeneration=0,yahooError='',yahooLastRead=0;
 const marketAnalyzer=createMarketAnalyzer();let analysisGeneration=0;
 const rankTracker=createRankTracker();
@@ -71,7 +72,7 @@ async function recalculate(){
  try{
  const result=market[0]?.historyState==='summary'?market:market.length?await marketAnalyzer.analyze(market,source==='sample'?end:Infinity,scannerOptions.window):[];
  if(generation!==analysisGeneration||source!==analysisSource||result===null)return false;
- snapshot=rankTracker.update(result);for(const stock of snapshot)stock.calendarSession??=exchangeSession(stock.sessionDate||new Date(stock.bars[0].time+19800000).toISOString().slice(0,10));
+ snapshot=rankTracker.update(result);for(const stock of snapshot)stock.calendarSession??=exchangeSession(stock.sessionDate||istDate(stock.bars[0].time));
  terminalRevision++;document.body.dataset.analyzing='false';performance.mark('orderbook-analysis-ready');return true;
  }finally{if(generation===analysisGeneration)document.body.dataset.analyzing='false';}
 }
@@ -118,11 +119,10 @@ async function connectYahoo(){
   await pollYahoo(generation);
 }
 async function pollYahoo(generation){
-  if(source!=='yahoo'||generation!==yahooGeneration)return;
+  if(source!=='yahoo'||generation!==yahooGeneration||yahooPollGeneration===generation)return;yahooPollGeneration=generation;
   try{
     const response=await fetch('/api/yahoo/status');if(!response.ok)throw new Error('The local data service is not responding. Start Orderblock with start.cmd.');
     let status=await response.json();if(source!=='yahoo'||generation!==yahooGeneration)return;
-    if(!status.refreshing&&status.marketHours&&Date.now()>=status.nextRefreshAt){const refresh=await fetch('/api/yahoo/refresh');if(refresh.ok)status=await refresh.json();}
     yahooStatus=status;yahooError='';$('session-market').textContent=status.session?.label||(status.marketHours?'Latest available candles':'Last session');workspace?.sessionChanged();$('source-terminal')?.contentWindow?.postMessage({type:'orderbook-status',status:{marketHours:status.marketHours,session:status.session}},location.origin);
     if(status.revision!==yahooRevision&&(!market.length||!status.refreshing||Date.now()-yahooLastRead>1800)){
       const response=await fetch('/api/market/board?window='+scannerOptions.window);if(!response.ok)throw new Error('Could not load Yahoo candles from the local service.');
@@ -130,8 +130,8 @@ async function pollYahoo(generation){
       const unchanged=!!snapshot.length&&!!data.analysis?.contentKey&&boardAnalysis?.contentKey===data.analysis.contentKey;
       boardToken=data.token||'';boardAnalysis=data.analysis||null;market=data.stocks;yahooRevision=data.revision;yahooLastRead=Date.now();if(unchanged){for(const stock of snapshot)stock.boardToken=boardToken;renderYahooStatus();}else{if(!await recalculate())return;initSectors();render();}
     }else if(['orderblocks','liquidity','watchlist'].includes(view)&&!snapshot.length)render();else renderYahooStatus();
-  }catch(error){if(source!=='yahoo'||generation!==yahooGeneration)return;yahooError=error.message;render();}
-  if(source==='yahoo'&&generation===yahooGeneration)yahooTimer=setTimeout(()=>pollYahoo(generation),yahooStatus?.refreshing?1300:3000);
+  }catch(error){if(source!=='yahoo'||generation!==yahooGeneration)return;yahooError=error.message;render();}finally{if(yahooPollGeneration===generation)yahooPollGeneration=null;}
+  if(source==='yahoo'&&generation===yahooGeneration)yahooTimer=setTimeout(()=>pollYahoo(generation),marketPollDelay(yahooStatus,yahooStatus?.serverTime??Date.now(),document.hidden));
 }
 function renderOverview(){
   const bullish=snapshot.filter(s=>s.direction==='bullish'&&!s.choppy).length,bearish=snapshot.filter(s=>s.direction==='bearish'&&!s.choppy).length,choppy=snapshot.length-bullish-bearish;
@@ -249,8 +249,8 @@ function csv(rows){return rows.map(row=>row.map(v=>{let value=String(v??'');if(t
 function newTrade(trade=null,stock=null){
   const f=$('trade-form');f.reset();$('trade-error').hidden=true;
   $('trade-dialog-title').textContent=trade?'Edit trade':'Log a trade';
-  f.elements.from.value=new Date().toLocaleDateString('en-CA');f.elements.quantity.value=1;
-  if(stock){f.elements.symbol.value=stock.symbol;f.elements.side.value=stock.direction==='bearish'?'short':'long';f.elements.from.value=new Date(stock.bars.at(-1).time).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});f.elements.entry.value=$('risk-form').elements.entry.value;const r=sizePosition(Object.fromEntries([...new FormData($('risk-form'))].map(([k,v])=>[k,Number(v)])));f.elements.quantity.value=r.valid?Math.max(1,r.quantity):1;f.elements.notes.value='Source: '+(source==='sample'?'SYNTHETIC SAMPLE SESSION':source==='yahoo'?'Yahoo Finance OHLCV snapshot':'Imported OHLCV snapshot')+'; '+stock.direction+'; conviction '+stock.score+'.';}
+  f.elements.from.value=istDate();f.elements.quantity.value=1;
+  if(stock){f.elements.symbol.value=stock.symbol;f.elements.side.value=stock.direction==='bearish'?'short':'long';f.elements.from.value=istDate(stock.bars.at(-1).time);f.elements.entry.value=$('risk-form').elements.entry.value;const r=sizePosition(Object.fromEntries([...new FormData($('risk-form'))].map(([k,v])=>[k,Number(v)])));f.elements.quantity.value=r.valid?Math.max(1,r.quantity):1;f.elements.notes.value='Source: '+(source==='sample'?'SYNTHETIC SAMPLE SESSION':source==='yahoo'?'Yahoo Finance OHLCV snapshot':'Imported OHLCV snapshot')+'; '+stock.direction+'; conviction '+stock.score+'.';}
   if(trade)for(const key of ['id','symbol','side','from','to','entry','exit','quantity','setup','notes','fees'])f.elements[key].value=trade[key]??'';
   $('trade-dialog').showModal();
 }
@@ -290,7 +290,7 @@ $('reset-data').onclick=async()=>{stopReplay();end=340;if(await recalculate())re
 $('restore-sample').onclick=async()=>{haltYahoo();stopReplay();market=createSampleMarket();snapshot=[];boardToken='';boardAnalysis=null;$('source-terminal').setAttribute('aria-busy','true');source='sample';sourceName='';end=340;query='';sector='all';direction='all';$('stock-search').value='';for(const b of $('direction-filter').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.direction==='all'));if(!await recalculate())return;initSectors();render();$('import-dialog').close();toast('Synthetic sample session selected');};
 document.addEventListener('pointerover',event=>{if(event.target.closest('a.pick,[data-symbol]'))warmCharts();},{passive:true});
 $('connect-yahoo').onclick=connectYahoo;
-$('refresh-yahoo').onclick=async()=>{try{const response=await fetch('/api/yahoo/refresh');yahooStatus=await response.json();yahooError='';clearTimeout(yahooTimer);await pollYahoo(yahooGeneration);}catch{yahooError='Could not refresh Yahoo data. Check the local server and internet connection.';renderYahooStatus();}};
+$('refresh-yahoo').onclick=async()=>{try{const administrator=window.OrderbookAccountData?.account.user.role==='admin',response=await fetch('/api/yahoo/refresh',administrator?{method:'POST'}:{});if(!response.ok)throw Error('Refresh unavailable');yahooStatus=await response.json();yahooError='';clearTimeout(yahooTimer);await pollYahoo(yahooGeneration);}catch{yahooError='Could not refresh Yahoo data. Check the local server and internet connection.';renderYahooStatus();}};
 $('data-file').onchange=async()=>{
   const file=$('data-file').files[0];if(!file)return;$('import-error').hidden=true;
   try{if(file.size>15*1024*1024)throw new Error('File is too large. Maximum import size is 15 MB.');const next=importMarketData(await file.text(),file.name);haltYahoo();stopReplay();market=next;snapshot=[];boardToken='';boardAnalysis=null;$('source-terminal').setAttribute('aria-busy','true');source='import';sourceName=file.name;end=Infinity;query='';sector='all';direction='all';$('stock-search').value='';for(const b of $('direction-filter').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.direction==='all'));if(!await recalculate())return;initSectors();render();$('import-dialog').close();toast(`Imported ${market.length} stocks. Analytics recalculated.`);}catch(e){$('import-error').textContent=e.message;$('import-error').hidden=false;}finally{$('data-file').value='';}
@@ -338,3 +338,5 @@ window.OrderbookApp={getState:()=>({snapshot,source,view,status:yahooStatus,anal
 import('./market-tools.js').then(module=>{window.OrderbookMarketTools=module.mountMarketTools(window.OrderbookApp);}).catch(error=>console.error('Market controls unavailable',error));
 
 document.addEventListener('pointerdown',event=>{const panel=$('data-status-panel');if(panel?.open&&!panel.contains(event.target))panel.open=false;});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('data-status-panel'))$('data-status-panel').open=false;});
+
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&source==='yahoo'){clearTimeout(yahooTimer);pollYahoo(yahooGeneration);}});

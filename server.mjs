@@ -1,3 +1,4 @@
+import {startMarketScheduler} from './server/market-scheduler.mjs';
 import {createAuthentication} from './server/auth.mjs';
 import {createUtilityApi} from './server/utility-api.mjs';
 import {encodeMarket,MARKET_MEDIA_TYPE} from './public/assets/market-wire.js';
@@ -23,17 +24,18 @@ const utilityApi=createUtilityApi(market,path.join(root,'..','.cache'),{authoriz
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8'};
 const server = http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://127.0.0.1:'+port);
-  if(url.pathname==='/health'){await sendJson(req,res,{status:'ok',application:'orderbook',version:'3.0.1'});return;}
+  if(url.pathname==='/health'){await sendJson(req,res,{status:'ok',application:'orderbook',version:'3.1.0'});return;}
   if(await auth.handle(req,res,url))return;
   const current=auth.session(req);
   if(url.pathname.startsWith('/api/')&&!current){res.writeHead(401,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'Please sign in to continue.'}));return;}
   if(await utilityApi(req,res,url))return;
+  if(url.pathname==='/api/yahoo/refresh'&&req.method==='POST'){try{auth.authorize(req,{admin:true,write:true});market.refresh().catch(()=>{});await sendJson(req,res,market.status());}catch(error){res.writeHead(error.status||500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));}return;}
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});res.end();return;}
   try{
     const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
     if(pathname.startsWith('/api/yahoo/')){
       await market.ready;
-      if(pathname==='/api/yahoo/refresh')market.refresh().catch(()=>{});
+      if(pathname==='/api/yahoo/refresh')market.ensureFresh().catch(()=>{});
       if(pathname==='/api/yahoo/overview'){await sendJson(req,res,market.overview());return;}
       if(!['/api/yahoo/refresh','/api/yahoo/status','/api/yahoo/market'].includes(pathname)){res.writeHead(404);res.end();return;}
       if(pathname==='/api/yahoo/market'&&String(req.headers.accept||'').includes(MARKET_MEDIA_TYPE)){await sendBytes(req,res,encodeMarket(market.snapshot()),MARKET_MEDIA_TYPE,'Accept, Accept-Encoding');return;}
@@ -56,7 +58,7 @@ const server = http.createServer(async(req,res)=>{
   }catch{res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('Not found');}
 });
 server.listen(port,'127.0.0.1',()=>console.log(`Orderblock is ready at http://localhost:${port}\nYahoo Finance data loads when you open the terminal. No broker token required. Press Ctrl+C to stop.`));
-const refreshTimer=setInterval(async()=>{await market.ready;if(market.status().marketHours&&!market.active&&Date.now()>=market.status().nextRefreshAt)market.refresh().catch(()=>{});},3000);refreshTimer.unref();
-server.on('close',()=>{clearInterval(refreshTimer);auth.close();});
+const stopMarketScheduler=startMarketScheduler(market,{onError:error=>console.error('Market scheduler:',error.message)});
+server.on('close',()=>{stopMarketScheduler();auth.close();});
 server.on('error',e=>{console.error(e.code==='EADDRINUSE'?`Port ${port} is in use. Set PORT to another port and restart.`:e.message);process.exitCode=1;});
 for(const signal of ['SIGINT','SIGTERM']) process.on(signal,()=>server.close(()=>process.exit(0)));

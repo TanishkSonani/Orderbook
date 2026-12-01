@@ -1,7 +1,6 @@
-import {candleInSession,marketSession,exchangeSession} from '../public/assets/exchange-calendar.js';
+import {candleInSession,marketSession,exchangeSession,istDate} from '../public/assets/exchange-calendar.js';
 import {adjustedDailyHistory,splitAlignedPreviousClose} from './corporate-actions.mjs';
-const IST_OFFSET=19800000;
-export const sessionDate=time=>new Date(time+IST_OFFSET).toISOString().slice(0,10);
+export const sessionDate=istDate;
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 export class YahooDataError extends Error{constructor(message,status=502){super(message);this.name='YahooDataError';this.status=status;}}
 export async function fetchYahooChart(symbol,{interval='1m',range='5d',fetchImpl=fetch}={}){

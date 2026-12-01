@@ -80,7 +80,7 @@ If some eligible stocks are missing, the app keeps them in the denominator and l
 
 ### Refresh behavior
 
-The running server checks the exchange session every three seconds and schedules refreshes at minute boundaries, three seconds after the boundary. The browser polls status every three seconds when idle. A full Yahoo sweep can take longer than a minute; candle freshness and mixed timestamps remain visible. Concurrent requests are coalesced, and rate limiting still causes a cooldown. This is a scheduling target, not a guaranteed exchange-feed delivery time.
+The server schedules one shared scan per minute during the IST exchange session, with a closing catch-up 90 seconds after the close. Complete closing data is reused overnight and on holidays/weekends. Off-hours recovery is limited to three attempts, 15 minutes apart, and retries only stocks requiring recovery. Browser status polling slows to 60 seconds while closed or hidden. A full Yahoo sweep may exceed a minute; actual candle freshness stays visible. See [market time and fetching](docs/market-time-and-fetching.md) for the full policy and administrator refresh.
 
 The **Refresh data** button can start a manual refresh when its cooldown permits it. Unchanged candles update fetch status without rebuilding the complete terminal.
 

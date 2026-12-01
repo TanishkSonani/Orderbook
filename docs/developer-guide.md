@@ -56,7 +56,8 @@ These routes are served by the local Node process. They are not routes on the vi
 | GET | `/api/yahoo/market` | Latest single-session stock snapshot, revision and status. |
 | GET | `/api/yahoo/overview` | Early full-universe context with first/latest actual candles; not an analyzed setup snapshot. |
 | GET | `/api/yahoo/status` | Scan progress, provider failures, freshness, universe and coverage metadata. |
-| GET | `/api/yahoo/refresh` | Starts/coalesces a background refresh and immediately returns status. |
+| GET | `/api/yahoo/refresh` | Applies the shared IST fetch policy and returns cached status. |
+| POST | `/api/yahoo/refresh` | Explicit admin/CSRF-protected refresh, with in-flight/minute/cooldown guards. |
 
 The HTTP server accepts GET/HEAD, serves frontend modules directly and binds to `127.0.0.1`. It has no login, journal-write, order-placement or billing API.
 
@@ -144,7 +145,7 @@ The additions table in the README tracks the available provider, layout and reco
 
 The market API remains JSON by default. An `Accept: application/vnd.orderbook.market-v1` request negotiates the versioned OBM1 representation from `market-wire.js`; gzip and `Vary: Accept, Accept-Encoding` preserve negotiation. Every stock and candle is retained. Decode cooperatively yields between stocks. The worker receives start/append/finish messages in small batches, while retaining compatibility with its original single-message request. The parent-to-terminal handoff also uses start/append/finish batches; only a completed revision replaces the displayed market. Computation and ranking rules are unchanged.
 
-`refresh-policy.js` avoids an automatic scan for an already complete closing session on a closed market. Live, stale, partial, failed or unverified-calendar states still refresh; manual refresh remains available. The overview never feeds order-block analysis.
+`market-scheduler.mjs` owns a single backend timer; `fetch-policy.mjs` owns market/closing/idle decisions and bounded off-hours recovery. `exchange-calendar.js` owns explicit IST session/date semantics. Browser polling reads cached state and backs off while closed/hidden. See [market time and fetching](market-time-and-fetching.md). The overview never feeds order-block analysis.
 
 ## Page loading and deferred phone sections (1.8.2)
 

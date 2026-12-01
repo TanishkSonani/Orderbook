@@ -1,6 +1,7 @@
+import {formatISTTimestamp} from './exchange-calendar.js';
 import {accountAPI,accountDialog} from './account-ui.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const date=value=>value?new Date(value).toLocaleString():'Never';
+const date=value=>value?formatISTTimestamp(value):'Never';
 export async function openAdministration(){
  const dialog=accountDialog('Administration');dialog.classList.add('admin-dialog');const content=dialog.querySelector('.account-content');let users=[];
  async function load(){content.innerHTML='<div class="loading-placeholder" aria-label="Loading administration"></div>';try{const [overview,list,feedback,bans]=await Promise.all([accountAPI('/api/admin/overview'),accountAPI('/api/admin/users'),accountAPI('/api/feedback'),accountAPI('/api/admin/bans')]);users=list.users;const s=overview.stats;
