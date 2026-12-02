@@ -14,9 +14,11 @@ function reconcile(parent,next){
   if(node&&(retained.has(node)||node.nodeType!==source.nodeType||node.nodeName!==source.nodeName||(!identity&&key(node))))node=null;
   if(!node){node=source.cloneNode(true);parent.insertBefore(node,cursor);}else{
    if(node!==cursor){if(parent.moveBefore)parent.moveBefore(node,cursor);else parent.insertBefore(node,cursor);}
-   if(node.nodeType===1){for(const attr of [...node.attributes])if(!source.hasAttribute(attr.name))node.removeAttribute(attr.name);for(const attr of [...source.attributes])if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);
+   if(node.nodeType===1){
     const keepChart=node.classList.contains('nr-popup-chart')||node.classList.contains('ichart')&&source.getAttribute('data-render-key')==='inspector-chart'||node.hasAttribute('data-mini-stock')&&!source.childNodes.length;
-    if(!keepChart)reconcile(node,source);
+    // The chart renderer owns its palette marker, loading state, accessibility
+    // attributes and canvases. Reusing its host must retain all of that state.
+    if(!keepChart){for(const attr of [...node.attributes])if(!source.hasAttribute(attr.name))node.removeAttribute(attr.name);for(const attr of [...source.attributes])if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);reconcile(node,source);}
    }else if(node.nodeValue!==source.nodeValue)node.nodeValue=source.nodeValue;
   }
   retained.add(node);cursor=node.nextSibling;
