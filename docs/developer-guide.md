@@ -172,3 +172,8 @@ In 2.0.1, preview messages carry their revision key. A completed revision owns i
 In 2.0.3, rankAnalyzedStocks owns two separate selections: leader/leaderRank for current top-stock cards, and pick for qualified structural setups. Reranking clears prior selection flags before assigning them. Board summaries include genuine five-minute candles for leaders even without zones. Classic uses a single card shell for every leader. Missing setup levels render as em dashes; price-candles.js supplies a price/VWAP plot when no structural block exists. Confirmed setups add their zone overlays within the same shell. The obsolete separate leader-card renderer has been removed. Home and Modern use the same leader selection; the qualified Order Blocks list retains its existing pick rules.
 
 The board uses the latest minute shared by the recently updating stocks. During a sequential provider refresh this may hold the previous minute until the other stocks catch up. Genuinely older stocks remain unavailable rather than rewinding the whole market. The worker, flow and detail history use that same cutoff. Recorded rank history retains its actual rank timestamp separately from the raw capture timestamp.
+
+
+## Workspace tools and provider access
+
+See [the workspace guide](workspace.md) for saved views, comparisons, completed-candle indicators, chart notes, private alerts, genuine-capture replay and Kotak sharing. Configure Kotak tokens in Administration (linked from Settings). Token presence is separate from authenticated connection readiness; the live adapter remains pending. Existing Yahoo session paths and account databases are preserved.

@@ -1,3 +1,6 @@
+import {initializeProviderAccess,providerAccess,providerAccessOverview,setProviderAccess} from './provider-access.mjs';
+import {validateExperience} from '../public/assets/experience-state.js';
+import {initializeAlerts,evaluateUserAlerts,userAlertHistory} from './user-alerts.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,randomUUID,createHash,createHmac,scrypt as scryptCallback,timingSafeEqual} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
@@ -41,7 +44,7 @@ export class Accounts{
    "CREATE INDEX IF NOT EXISTS feedback_user ON feedback(user_id,created_at);",
    "CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires_at);"
   ].join('\n'));
-  this.cleanup();
+  initializeAlerts(this);initializeProviderAccess(this);this.cleanup();
  }
  sql(query,...values){return this.db.prepare(query).run(...values);}
  one(query,...values){return this.db.prepare(query).get(...values);}
@@ -90,7 +93,8 @@ export class Accounts{
  workspace(id){const row=this.one('SELECT * FROM workspaces WHERE user_id=?',id);return {revision:row?.revision||0,data:row?JSON.parse(row.data):{}};}
  saveWorkspace(id,revision,changes){
   if(!Number.isSafeInteger(revision)||!changes||typeof changes!=='object'||Array.isArray(changes))throw accountError('Invalid workspace update.');
-  const keys=Object.keys(changes),allowed=new Set(['journal','watchlist','theme','preferences','sidebarCollapsed','scannerOptions','flowProjection']);
+  if(changes.ux!==undefined)try{changes={...changes,ux:validateExperience(changes.ux)};}catch(error){throw accountError(error.message);}
+  const keys=Object.keys(changes),allowed=new Set(['journal','watchlist','theme','preferences','sidebarCollapsed','scannerOptions','flowProjection','ux']);
   if(keys.some(k=>!allowed.has(k))||json(changes).length>3*1024*1024)throw accountError('Workspace update is too large or contains unknown fields.');
   if(changes.journal!==undefined&&(!Array.isArray(changes.journal)||changes.journal.length>10000||changes.journal.some(t=>!t||typeof t.id!=='string'||typeof t.symbol!=='string'||!(Number(t.quantity)>0)||!(Number(t.entry)>0))))throw accountError('Invalid journal records.');
   if(changes.watchlist!==undefined&&(!Array.isArray(changes.watchlist)||changes.watchlist.length>1500||changes.watchlist.some(s=>typeof s!=='string'||!/^[A-Z0-9&._-]{1,35}$/.test(s))))throw accountError('Invalid watchlist.');
@@ -134,5 +138,10 @@ export class Accounts{
  updateFeedback(actor,id,status){if(!['new','in-progress','resolved'].includes(status))throw accountError('Invalid issue status.');if(!this.sql('UPDATE feedback SET status=?,updated_at=? WHERE id=?',status,this.now(),id).changes)throw accountError('Issue not found.',404);this.audit(actor,'feedback-'+status,id);}
  createOAuthState(){const state=randomBytes(32).toString('base64url'),binding=randomBytes(32).toString('base64url'),nonce=randomBytes(32).toString('base64url'),verifier=randomBytes(48).toString('base64url');this.sql('INSERT INTO oauth_states(state_hash,binding_hash,nonce,verifier,expires_at) VALUES(?,?,?,?,?)',digest(state),digest(binding),nonce,verifier,this.now()+10*60000);return {state,binding,nonce,verifier,challenge:createHash('sha256').update(verifier).digest('base64url')};}
  consumeOAuthState(state,binding){return this.atomic(()=>{const row=this.one('SELECT * FROM oauth_states WHERE state_hash=?',digest(String(state||'')));if(!row||row.expires_at<=this.now()||row.binding_hash!==digest(String(binding||'')))throw accountError('Google sign-in expired or could not be verified. Try again.',400);this.sql('DELETE FROM oauth_states WHERE state_hash=?',row.state_hash);return row;});}
+ providerAccess(user,providerId='kotak-neo'){return providerAccess(this,user,providerId);}
+ providerAccessOverview(){return providerAccessOverview(this);}
+ setProviderAccess(actor,input){return setProviderAccess(this,actor,input);}
+ observeMarket(rows,status){return evaluateUserAlerts(this,rows,status);}
+ alertHistory(userId,after=0){return userAlertHistory(this,userId,after);}
  close(){this.db.close();}
 }

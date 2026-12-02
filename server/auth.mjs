@@ -64,8 +64,9 @@ export function createAuthentication(cacheDir,{origin,env=process.env,now=Date.n
    }
    if(p==='/auth/logout'&&req.method==='POST'){const current=authorize(req,{write:true});accounts.revoke(cookieValue(req,sessionName));res.setHeader('Set-Cookie',cookie(sessionName,'',0));await sendJson(req,res,{ok:true});return true;}
    const current=authorize(req,{admin:p.startsWith('/api/admin/'),write:!['GET','HEAD'].includes(req.method)}),user=current.user;
-   if(p==='/api/account/me'&&req.method==='GET'){await sendJson(req,res,{user:publicProfile(user),csrf:current.csrf,workspace:accounts.workspace(user.id),googleAvailable:google.enabled});return true;}
+   if(p==='/api/account/me'&&req.method==='GET'){await sendJson(req,res,{user:publicProfile(user),csrf:current.csrf,workspace:accounts.workspace(user.id),googleAvailable:google.enabled,providerAccess:accounts.providerAccess(user)});return true;}
    if(p==='/api/account/workspace'&&req.method==='PUT'){const body=await readJson(req);await sendJson(req,res,accounts.saveWorkspace(user.id,body.revision,body.changes));return true;}
+   if(p==='/api/account/alerts'&&req.method==='GET'){const after=Number(url.searchParams.get('after')||0);if(!Number.isFinite(after)||after<0)throw accountError('Invalid alert history cursor.');await sendJson(req,res,accounts.alertHistory(user.id,after));return true;}
    if(p==='/api/account/password'&&req.method==='POST'){
     const body=await readJson(req,8192);if(user.provider!=='password'||!await checkPassword(body.currentPassword,user.password_record))throw accountError('Current password is incorrect.',403);await accounts.resetPassword(user.id,user.id,body.password);res.setHeader('Set-Cookie',cookie(sessionName,'',0));await sendJson(req,res,{ok:true,signInAgain:true});return true;
    }
@@ -73,6 +74,7 @@ export function createAuthentication(cacheDir,{origin,env=process.env,now=Date.n
     if(req.method==='GET'){await sendJson(req,res,{items:accounts.feedback(user)});return true;}
     if(req.method==='POST'){accounts.rateLimit('feedback:'+user.id,{limit:30,windowMs:3600000});await sendJson(req,res,accounts.submitFeedback(user,await readJson(req,16000)));return true;}
    }
+   if(p==='/api/admin/provider-access'){if(req.method==='GET'){await sendJson(req,res,accounts.providerAccessOverview());return true;}if(req.method==='POST'){await sendJson(req,res,accounts.setProviderAccess(user.id,await readJson(req,4096)));return true;}}
    if(p==='/api/admin/overview'&&req.method==='GET'){await sendJson(req,res,{stats:accounts.stats(),googleAvailable:google.enabled});return true;}
    if(p==='/api/admin/users'){
     if(req.method==='GET'){await sendJson(req,res,{users:accounts.users()});return true;}

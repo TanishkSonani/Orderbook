@@ -19,15 +19,17 @@ const port = Number(process.env.PORT || 5173);
 const market=new MarketService({cacheDir:path.join(root,'..','.cache'),recording:process.env.ORDERBOOK_RECORDING!=='0'});
 const auth=createAuthentication(path.join(root,'..','.cache'),{origin:process.env.ORDERBOOK_PUBLIC_ORIGIN||'http://127.0.0.1:'+port});
 await auth.ready;
-const utilityApi=createUtilityApi(market,path.join(root,'..','.cache'),{authorizeWrite:req=>auth.authorize(req,{admin:true,write:true})});
+const utilityApi=createUtilityApi(market,path.join(root,'..','.cache'),{authorizeWrite:req=>auth.authorize(req,{admin:true,write:true}),onMarketAnalysis:(rows,status)=>auth.accounts.observeMarket(rows,status)});
 
+await market.ready;await market.persistSnapshot();
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8'};
 const server = http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://127.0.0.1:'+port);
-  if(url.pathname==='/health'){await sendJson(req,res,{status:'ok',application:'orderbook',version:'3.1.2'});return;}
+  if(url.pathname==='/health'){await sendJson(req,res,{status:'ok',application:'orderbook',version:'4.0.0'});return;}
   if(await auth.handle(req,res,url))return;
   const current=auth.session(req);
   if(url.pathname.startsWith('/api/')&&!current){res.writeHead(401,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'Please sign in to continue.'}));return;}
+  if(current&&(url.pathname.startsWith('/api/market/')||url.pathname.startsWith('/api/yahoo/')||url.pathname.startsWith('/api/sessions'))&&market.providerId==='kotak-neo'&&!auth.accounts.providerAccess(current.user).allowed){res.writeHead(403,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'Your administrator has not enabled Kotak data for this account.'}));return;}
   if(await utilityApi(req,res,url))return;
   if(url.pathname==='/api/yahoo/refresh'&&req.method==='POST'){try{auth.authorize(req,{admin:true,write:true});market.refresh().catch(()=>{});await sendJson(req,res,market.status());}catch(error){res.writeHead(error.status||500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));}return;}
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});res.end();return;}

@@ -3469,7 +3469,7 @@ function phRouterBind(root) {
     if (e.type === 'pointercancel') { if (s0.scrub) phScrubEnd(s0, false); return; }
     if (s0.scrub) { phScrubEnd(s0, true); return; }
     if (s0.held) return;
-    if (s0.wasScrolling) { PH.lastTap = performance.now(); return; }   // (lastTap: the click it synthesises is not a keyboard click)
+    if (s0.wasScrolling && !s0.target.closest('[data-act]')) { PH.lastTap = performance.now(); return; }   // Controls stay responsive; a content tap still stops momentum first.
     if (s0.moved < 10 && performance.now() - s0.t < 350) { PH.lastTap = performance.now(); phTap(e, s0.target); }
   };
   root.addEventListener('pointerup', end, { passive: true });
@@ -3648,6 +3648,7 @@ function phSheetShow(detent) {
   phDetent(detent || 'half');
 }
 function phSheetClose() {
+  window.OrderbookInspect?.('classic-phone-sheet', false);
   const sh = PH.sheet; if (!sh) return;
   const was = PH.sh.open;
   PH.sh.open = false; PH.sh.kind = ''; sh.classList.remove('on'); sh.setAttribute('aria-hidden', 'true');
@@ -3676,6 +3677,7 @@ function phDockFor(r) {
 /* open a stock: brush it, fill the sheet, bring the tapped element above the sheet */
 function phOpenStock(sym, list, o) {
   const s = M.bySym[sym]; if (!s) return;
+  window.OrderbookInspect?.('classic-phone-sheet', true);
   o = o || {};
   PH.sh.kind = 'stock'; PH.sh.sym = sym; PH.sh.list = list && list.length ? list : [sym]; PH.sh.i = PH.sh.list.indexOf(sym);
   const first = !PH.sh.open;

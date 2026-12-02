@@ -1,5 +1,5 @@
 import {mountAccountUI} from './account-ui.js';
-const storage=window.OrderbookStorage,nativeFetch=window.fetch.bind(window),keys=new Set(['journal','watchlist','theme','preferences','sidebarCollapsed','scannerOptions','flowProjection']);
+const storage=window.OrderbookStorage,nativeFetch=window.fetch.bind(window),keys=new Set(['journal','watchlist','theme','preferences','sidebarCollapsed','scannerOptions','flowProjection','ux']);
 let csrf='',revision=0,pending=storage.get('pendingWorkspace',{}),timer,inFlight=false,conflicted=false;
 const response=await nativeFetch('/api/account/me',{headers:{'x-orderbook-account':storage.id}});
 if(!response.ok){location.replace('/login');throw Error('Sign-in required');}

@@ -1,3 +1,5 @@
+import {checkKotakConnection} from './kotak-diagnostics.mjs';
+import {InsightStore} from './insight-store.mjs';
 import {CredentialStore} from './credential-store.mjs';
 import {validateDerivativeSnapshot} from '../public/assets/derivatives.js';
 import {BoardService} from './board-service.mjs';
@@ -11,9 +13,10 @@ import {sendJson,sendBytes} from './http-response.mjs';
 import path from 'node:path';
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 async function body(req,limit=15*1024*1024){return new Promise((resolve,reject)=>{let size=0,parts=[];req.on('data',chunk=>{size+=chunk.length;if(size<=limit)parts.push(chunk);else parts=[];});req.once('end',()=>size>limit?reject(fail('Upload exceeds the permitted size.',413)):resolve(Buffer.concat(parts)));req.once('error',reject);});}
-export function createUtilityApi(market,cacheDir,{authorizeWrite}={}){
+export function createUtilityApi(market,cacheDir,{authorizeWrite,onMarketAnalysis}={}){
+ const insights=new InsightStore(path.join(cacheDir,'insights',market.providerId||'yahoo'));
  const credentials=new CredentialStore(path.join(cacheDir,'credentials')),boards=new BoardService(market),derivatives=new DerivativeStore(path.join(cacheDir,'derivatives')),benchmark=new BenchmarkService(cacheDir),archives=new ArtifactStore(path.join(cacheDir,'exchange-eod')),logos=new LogoStore(path.join(cacheDir,'logos'));
- market.onSnapshot=async snapshot=>{if(!market.recorder)return;const result=await boards.analyze(snapshot);const rankings=result.rows.map(s=>[s.symbol,s.rank,s.score,s.direction==='bullish'?1:-1,s.pick]);return market.recorder.record(snapshot,rankings,result.cutoff);};
+ market.onSnapshot=async snapshot=>{const result=await boards.analyze(snapshot),rankings=result.rows.map(s=>[s.symbol,s.rank,s.score,s.direction==='bullish'?1:-1,s.pick]);const work=await Promise.allSettled([insights.observe(result.rows,result.contentKey),Promise.resolve().then(()=>onMarketAnalysis?.(result.rows,snapshot.status)),market.recorder?.record(snapshot,rankings,result.cutoff)]);market.featureErrors=Object.fromEntries(work.flatMap((item,index)=>item.status==='rejected'?[[['changes','alerts','recording'][index],item.reason?.message||'Unavailable']]:[]));};
  const options=url=>{const q=url.searchParams,result={window:q.get('window')||'day'};if(q.has('asOf'))result.asOf=Number(q.get('asOf'));return result;};
  const enrich=async board=>{await derivatives.ready;return {...board,analysis:{...board.analysis,contentKey:board.analysis.contentKey+'|oi:'+derivatives.revision},derivatives:derivatives.status(),stocks:board.stocks.map(stock=>({...stock,boardToken:board.token,derivatives:stock.analysis.available?derivatives.view(stock.symbol,{start:stock.analysis.start,end:stock.analysis.end}):{futures:{available:false,reason:stock.analysis.reason},accumulation:{available:false,reason:'Analysis window unavailable'},optionChains:[]}}))};};
  return async(req,res,url)=>{
@@ -21,14 +24,16 @@ export function createUtilityApi(market,cacheDir,{authorizeWrite}={}){
   if(!p.startsWith('/api/market/')&&!p.startsWith('/api/sessions')&&!p.startsWith('/api/derivatives/')&&!p.startsWith('/api/archives/')&&!p.startsWith('/api/logos/')&&p!=='/api/providers'&&!p.startsWith('/api/providers/'))return false;
   try{
    if(!['GET','HEAD','POST'].includes(req.method))throw fail('Method not allowed',405);
-   const write=['/api/derivatives/import','/api/archives/import','/api/logos/import','/api/providers/kotak-neo/credentials'].includes(p);
+   const write=['/api/derivatives/import','/api/archives/import','/api/logos/import','/api/providers/kotak-neo/credentials','/api/providers/kotak-neo/check'].includes(p);
    if(req.method==='POST'){
     if(!write)throw fail('Method not allowed',405);
     if(authorizeWrite)await authorizeWrite(req);else{const origin=req.headers.origin;if(origin&&!['http://localhost:'+url.port,'http://127.0.0.1:'+url.port].includes(origin))throw fail('Use this application origin to import data.',403);}
    }else if(write&&p!=='/api/providers/kotak-neo/credentials')throw fail('Use POST for imports',405);
    await market.ready;
+   if(p==='/api/providers/kotak-neo/check'){if(req.method!=='POST')throw fail('Use POST to check the connection',405);await sendJson(req,res,await checkKotakConnection(credentials));return true;}
    if(p==='/api/providers/kotak-neo/credentials'){if(req.method==='POST'){if(!String(req.headers['content-type']).startsWith('application/json'))throw fail('Use JSON to save credentials',415);const input=JSON.parse((await body(req,8192)).toString('utf8'));await sendJson(req,res,input.clear===true?await credentials.clear():await credentials.save(input.token));}else await sendJson(req,res,await credentials.status());return true;}
    if(p==='/api/providers'){await derivatives.ready;await sendJson(req,res,{providers:providerRegistry(derivatives.status(),await credentials.status(),market.provider.descriptor),activeCandles:market.providerId,activeCandlesName:market.provider.descriptor.name});return true;}
+   if(p==='/api/market/changes'){const after=Number(q.get('after')||0),limit=Number(q.get('limit')||100);if(!Number.isFinite(after)||after<0||!Number.isInteger(limit)||limit<1||limit>500)throw fail('Invalid change-feed cursor or page size');await sendJson(req,res,await insights.list({after,limit}));return true;}
    if(p==='/api/market/board'){await sendJson(req,res,await enrich(await boards.board(options(url))));return true;}
    if(p==='/api/market/flow'){const resolved=q.has('token')?await boards.resolve(q.get('token'),options(url)):null,snapshot=resolved?.snapshot??market.snapshot(),settings=resolved?.options??options(url),analysis=resolved&&resolved.context.window===settings.window&&resolved.result.cutoff===settings.asOf?resolved.result:undefined;await sendJson(req,res,await boards.flow(settings,snapshot,analysis));return true;}
    if(p==='/api/market/stock'){const resolved=q.has('token')?await boards.resolve(q.get('token'),options(url)):null,snapshot=resolved?.snapshot??market.snapshot(),settings=resolved?.options??options(url),analysis=resolved&&resolved.context.window===settings.window&&resolved.result.cutoff===settings.asOf?resolved.result:undefined,stock=await boards.detail(q.get('symbol'),settings,snapshot,analysis);stock.boardToken=resolved?.token??null;stock.historyRecovered=resolved?.recovered??false;stock.derivatives=derivatives.view(stock.symbol,{start:stock.analysis.start??stock.bars[0].time,end:stock.analysis.end??stock.lastCandleAt+60000});await sendJson(req,res,{stock});return true;}

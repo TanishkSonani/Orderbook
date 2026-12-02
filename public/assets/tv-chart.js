@@ -1,3 +1,4 @@
+import {IndicatorPrimitive} from './indicator-primitive.js';
 import {seriesUpdateStart} from './render-utils.js';
 import {formatNumber} from './format.js';
 import {createChart,CandlestickSeries,LineSeries,HistogramSeries,LineStyle,ColorType,CrosshairMode} from './vendor/lightweight-charts-5.3.0.mjs';
@@ -83,7 +84,7 @@ export function createStockChart(container,{onHover}={}){
   const vwap=chart.addSeries(LineSeries,{color:c.blue,lineWidth:1,lineStyle:LineStyle.Dashed,crosshairMarkerVisible:false,priceLineVisible:false,lastValueVisible:false});
   const volume=chart.addSeries(HistogramSeries,{priceFormat:{type:'volume'},priceScaleId:'volume',priceLineVisible:false,lastValueVisible:false,visible:false});
   volume.priceScale().applyOptions({scaleMargins:{top:.84,bottom:0},visible:false});
-  const setups=new SetupPrimitive();candles.attachPrimitive(setups);
+  const setups=new SetupPrimitive(),indicators=new IndicatorPrimitive();let annotationLines=[];candles.attachPrimitive(setups);candles.attachPrimitive(indicators);
   chart.subscribeCrosshairMove(param=>{const b=param.seriesData.get(candles);if(b?.open!=null)onHover?.({...b,displayTime:new Date(Number(b.time)*1000).toISOString().slice(11,16)});else onHover?.(null);});
   function update(stock,nextOptions){
     current=stock;options=nextOptions;
@@ -104,9 +105,9 @@ export function createStockChart(container,{onHover}={}){
       previousKey=key;previousSeriesKey=seriesKey;
     }
     const chain=stock.derivatives?.optionChains?.find(c=>c.available&&c.expiry===options.oiExpiry),optionLevels=options.showOptionOI&&chain?[...chain.putSupportStrikes.map(price=>({price,side:'put',label:'PUT OI '+chain.expiry})),...chain.callResistanceStrikes.map(price=>({price,side:'call',label:'CALL OI '+chain.expiry}))]:[];
-    setups.update(stock,bars,options.showZones!==false,optionLevels);container.dataset.optionOiLevels=String(optionLevels.length);
+    setups.update(stock,bars,options.showZones!==false,optionLevels);indicators.update(raw,tf,options.indicators,options.asOf??Math.min(Date.now(),(stock.lastCandleAt??stock.bars.at(-1).time)+60000));for(const line of annotationLines)candles.removePriceLine(line);annotationLines=(options.annotations||[]).map(note=>candles.createPriceLine({price:note.price,color:'#b39450',lineWidth:1,lineStyle:LineStyle.Dashed,axisLabelVisible:false,title:''}));container.dataset.indicatorBars=String(indicators.data?.bars.length||0);container.dataset.indicatorVolumeAvailable=String(!!indicators.data?.volumeAvailable);container.dispatchEvent(new Event('orderbook-indicators'));container.dataset.optionOiLevels=String(optionLevels.length);
     container.dataset.theme=palette.light?'light':'dark';container.dataset.background=palette.background;container.dataset.symbol=stock.symbol;container.dataset.timeframe=String(tf);container.dataset.candles=String(bars.length);container.dataset.engine='TradingView Lightweight Charts 5.3.0';
-    container.dataset.orderBlocks=String(displayedOrderBlocks(stock).length);container.dataset.activeOrderBlock=stock.zone?stock.zone.low+'–'+stock.zone.high:'';container.setAttribute('aria-label',stock.symbol+' price chart'+(stock.zone?', '+stock.zone.direction+' order block '+number(stock.zone.low)+' to '+number(stock.zone.high):', no active order block'));container.title='Order blocks: completed 5-minute close breaks the prior 8-bar structure with at least 1.05× average volume; the last opposite candle within 7 bars defines the full low–high band. A close beyond its far edge invalidates it.';
+    container.dataset.orderBlocks=String(displayedOrderBlocks(stock).length);container.dataset.activeOrderBlock=stock.zone?stock.zone.low+'–'+stock.zone.high:'';container.setAttribute('aria-label',stock.symbol+' price chart'+(stock.zone?', '+stock.zone.direction+' order block '+number(stock.zone.low)+' to '+number(stock.zone.high):', no active order block'));container.removeAttribute('title');
   }
-  return {update,flush(){if(container.clientWidth&&container.clientHeight)chart.takeScreenshot(false,true);},fit(){if(!current)return;chart.priceScale('right').applyOptions({autoScale:true});const n=aggregateBars(current.bars,options.timeframe??5).length,gutter=Math.min(130,container.clientWidth*.28);chart.timeScale().setVisibleLogicalRange({from:-1,to:n+n*gutter/Math.max(100,container.clientWidth-gutter)});},remove(){candles.detachPrimitive(setups);chart.remove();},chart,candles};
+  return {update,flush(){if(container.clientWidth&&container.clientHeight)chart.takeScreenshot(false,true);},fit(){if(!current)return;chart.priceScale('right').applyOptions({autoScale:true});const n=aggregateBars(current.bars,options.timeframe??5).length,gutter=Math.min(130,container.clientWidth*.28);chart.timeScale().setVisibleLogicalRange({from:-1,to:n+n*gutter/Math.max(100,container.clientWidth-gutter)});},remove(){candles.detachPrimitive(setups);candles.detachPrimitive(indicators);chart.remove();},chart,candles};
 }

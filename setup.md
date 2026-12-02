@@ -199,7 +199,7 @@ Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on W
 
 ## Providers, tokens and recorded sessions
 
-Open **Settings → Data providers → Kotak Neo API token** to save or remove a local consumer key / API token. The field clears after saving; the token is retained by the local server, not the browser. This prepares a future adapter and does not activate a live Kotak feed. You can also supply the optional environment names in [.env.example](.env.example). Keep a real .env private.
+Open **Administration → Kotak Neo → token and per-user sharing** (also linked from Settings) to save or remove a local consumer key / API token. The field clears after saving; the token is retained by the local server, not the browser. This prepares a future adapter and does not activate a live Kotak feed. You can also supply the optional environment names in [.env.example](.env.example). Keep a real .env private.
 
 Settings also imports genuine futures/options JSON, exchange EOD CSV/ZIP files and optional local logos. [Read the formats, validation rules and private storage locations](docs/providers-and-recordings.md). OI-derived panels need those actual imports; Yahoo alone cannot populate them.
 
@@ -211,13 +211,11 @@ Classic is the default for new/reset preferences. An explicitly saved Modern sel
 
 ## Phone controls
 
-Use the top-left menu for Settings, Journal, Liquidity, Watchlist and other pages; Home and Terminal remain quick links. Options opens a larger bottom sheet on phones. In Modern, select Market, Rankings or Setups above the chart. Market keeps its plot on screen; Sector context expands the constituent labels. Setups scrolls inside its own panel so cards keep readable text. Tap a stock to preview it, then tap its preview to open the detailed chart. Classic retains its station-based phone terminal and is still the default.
+Use the top-left menu for Settings, Journal, Liquidity, Watchlist and other pages; Home and Terminal remain quick links. Display options stays anchored to its button and scrolls within the available screen height. In Modern, select Market, Rankings or Setups above the chart. Market keeps its plot on screen; Sector context keeps its constituent labels inline and scrollable. Setups scrolls inside its own panel so cards keep readable text. Tap a stock to preview it, then tap its preview to open the detailed chart. Classic retains its station-based phone terminal and is still the default.
 
 The top-stock cards remain visible before order blocks form. Awaiting order block means the stock is a current leader, but confirmed setup levels do not yet exist. This applies to Home, both terminal layouts and phone panels.
 
 
-## Optional terminal browser regression
+## Workspace tools and provider access
 
-With Playwright Core already installed, run `node scripts/verify-terminal-browser.mjs`. If it lives outside this project, set `PLAYWRIGHT_MODULE` to its absolute module path. Set `BROWSER_EXECUTABLE` to an existing Chromium or Edge executable when needed. This check uses isolated fixture candles, never a production account or broker token. It verifies Day/hour/15-minute recovery, loading recovery and multi-step Flat/sector controls at desktop and phone widths.
-
-Modern chart emphasis is a visual focus control: choose **Selected stock** and then a stock to pin its path, or choose **Sector** and a sector. Unrelated paths are dimmed and softly blurred; rankings and the full-universe calculation stay intact. **Follow hover / touch** follows the pointer or finger without pinning a stock. **Distribution band** shows the 10th–90th percentile return band. Classic labels emphasis as Modern-only.
+See [the workspace guide](docs/workspace.md) for saved views, comparisons, completed-candle indicators, chart notes, private alerts, genuine-capture replay and Kotak sharing. Configure Kotak tokens in Administration (linked from Settings). Token presence is separate from authenticated connection readiness; the live adapter remains pending. Existing Yahoo session paths and account databases are preserved.

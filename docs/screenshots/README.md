@@ -146,3 +146,13 @@ This genuine recorded early-session board from 30 November 2026 shows unconfirme
 ## Session calendar
 
 ![Saved-session calendar](session-calendar-mobile.png)
+
+## Workspace additions · 4.0
+
+![Synchronized comparisons](compare-stocks-dark.png)
+
+![Optional detailed-chart indicators](stock-indicators-dark.png)
+
+These captures use the latest cached 1 December 2026 Yahoo session. The login phone is explicitly illustrative. The screenshot suite also checks 320px and 390px widths; private production accounts and broker tokens are excluded.
+
+![Kotak token readiness and sharing controls, using illustrative test accounts](kotak-sharing-readiness.png)

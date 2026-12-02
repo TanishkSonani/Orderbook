@@ -54,3 +54,8 @@ Keep other applications in separate nginx `server_name` blocks. The existing IP 
 ## Verification scope
 
 Automated tests exercise password hashes, session revocation, account isolation, optimistic conflicts, role/CSRF/origin guards, identity bans, OAuth state/nonce/PKCE and signed RSA ID tokens with a local test key. Browser checks cover password login and admin/user interactions. A real Google consent interaction must still be verified with the configured project's allowed audience; a mocked provider test does not establish that external consent configuration.
+
+
+## Workspace tools and provider access
+
+See [the workspace guide](workspace.md) for saved views, comparisons, completed-candle indicators, chart notes, private alerts, genuine-capture replay and Kotak sharing. Configure Kotak tokens in Administration (linked from Settings). Token presence is separate from authenticated connection readiness; the live adapter remains pending. Existing Yahoo session paths and account databases are preserved.

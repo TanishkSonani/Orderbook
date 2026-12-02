@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-3.1.0-5B6EF5)
+![Version](https://img.shields.io/badge/version-4.0.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-1-009C6D)
 
 Orderblock is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -17,9 +17,19 @@ Orderblock is a local-first market analysis terminal for traders who want one vi
 
 Market logic and displayed trading dates use **IST**, independently of hosting or browser region. One shared backend scan runs during exchange hours, with a closing catch-up and bounded recovery. Complete closing data sleeps until the next session. See [the fetching policy](docs/market-time-and-fetching.md).
 
+## New in 4.0
+
+A private workspace around the full-universe scan: saved views, synchronized stock comparisons, watchlist alerts, observed market changes, per-stock freshness and chart notes. Freeze rankings while inspecting, replay genuine captures in a docked timeline and find stocks, sectors or actions with Ctrl/Cmd K.
+
+Detailed charts add optional completed-candle indicators and a deliberate order-block-method disclosure. Administration now groups Kotak token state, readiness checks, default sharing and per-user overrides. A saved consumer key does not activate or validate a live broker feed.
+
+[Read the workspace guide](docs/workspace.md).
+
+![Two stocks with synchronized price charts](docs/screenshots/compare-stocks-dark.png)
+
 ## New in 3.0
 
-Orderblock now includes Google and administrator-created password logins, private synced workspaces, user administration and a feedback inbox. Mobile charts support finger exploration, a larger daily-change plot, inline sector context and swipe navigation. Display options anchor to their trigger and close on selection. The session calendar distinguishes recorded boards from retained historical candles.
+Orderblock now includes Google and administrator-created password logins, private synced workspaces, user administration and a feedback inbox. Mobile charts support finger exploration, a larger daily-change plot, inline sector context and swipe navigation. Display options anchor to their trigger; multi-step Flat and sector controls stay open until their dependent choice is complete. The session calendar distinguishes recorded boards from retained historical candles.
 
 ![Orderblock sign-in](docs/screenshots/login-desktop.png)
 
@@ -65,7 +75,7 @@ Orderblock does **not** place orders or connect to a brokerage account.
 
 ### Classic terminal — the default view
 
-Classic brings the full-universe flow chart, sector labels, ranked boards and three bullish/three bearish leader cards into one screen. These captures show the latest available **1 December 2026** candle session with **218/218 stocks**, in version **3.0.0**. Choose **Display options → Layout** to switch between Classic and Modern.
+Classic brings the full-universe flow chart, sector labels, ranked boards and three bullish/three bearish leader cards into one screen. These captures show the latest available **1 December 2026** candle session with **218/218 stocks**, in version **4.0.0**. Choose **Display options → Layout** to switch between Classic and Modern.
 
 **Dark mode**
 
@@ -74,6 +84,10 @@ Classic brings the full-universe flow chart, sector labels, ranked boards and th
 **Light mode**
 
 ![Classic terminal in light mode with the same recorded session and six leader cards](docs/screenshots/classic-terminal-light.png)
+
+### Workspace tools
+
+![Optional detailed-chart context](docs/screenshots/stock-indicators-dark.png)
 
 ### Start with the whole board
 
@@ -199,7 +213,7 @@ Read the [developer guide](docs/developer-guide.md) for architecture, API contra
 
 Journal entries, watchlists and preferences sync privately to authenticated accounts and are cached per user on each device. Google provides self-registration; administrators create password accounts. Imported market data lasts for the current tab session. There is no billing or order execution. The server binds to `127.0.0.1` behind the hosted HTTPS proxy. See [accounts and deployment](docs/accounts-and-deployment.md) for bootstrap, roles, Google configuration and backups.
 
-Kotak Neo is available as a future-provider preference with token entry in Settings. Its live adapter is not activated. Genuine OI features currently use validated file imports; live derivatives, exchange depth, cloud journal persistence and broker execution remain outside this release.
+Kotak Neo is available as a future-provider preference with token entry in Settings. Its live adapter is not activated. Genuine OI features currently use validated file imports; live derivatives, exchange depth and broker execution remain outside this release.
 
 ## Utility additions in 2.0.0
 

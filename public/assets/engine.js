@@ -1,3 +1,4 @@
+import {ORDER_BLOCK_RULES} from './order-block-method.js';
 import {istDate} from './exchange-calendar.js';
 import {calculateConviction} from './conviction.js';
 // Independent, transparent analytics. These are not OrderBlock's private formulas.
@@ -18,13 +19,13 @@ export function calculateATR(bars,period=14){
 }
 export function findOrderBlocks(bars){
   const zones=[];
-  for(let i=8;i<bars.length;i++){
-    const b=bars[i], prior=bars.slice(Math.max(0,i-8),i);
+  for(let i=ORDER_BLOCK_RULES.structureBars;i<bars.length;i++){
+    const b=bars[i], prior=bars.slice(Math.max(0,i-ORDER_BLOCK_RULES.structureBars),i);
     const high=Math.max(...prior.map(x=>x.high)),low=Math.min(...prior.map(x=>x.low));
     const volumeBase=mean(prior.map(x=>x.volume));
     const direction=b.close>high&&b.close>b.open?'bullish':b.close<low&&b.close<b.open?'bearish':null;
-    if(!direction||!(volumeBase>0)||!Number.isFinite(b.volume)||b.volume<volumeBase*1.05)continue;
-    for(let j=i-1;j>=Math.max(0,i-7);j--){
+    if(!direction||!(volumeBase>0)||!Number.isFinite(b.volume)||b.volume<volumeBase*ORDER_BLOCK_RULES.minimumVolumeMultiple)continue;
+    for(let j=i-1;j>=Math.max(0,i-ORDER_BLOCK_RULES.originBars);j--){
       const c=bars[j];
       if(direction==='bullish'?c.close<c.open:c.close>c.open){
         if(zones.some(z=>z.index===j&&z.direction===direction))break;

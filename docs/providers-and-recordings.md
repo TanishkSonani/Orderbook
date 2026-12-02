@@ -4,7 +4,7 @@ Version 2.0.0 keeps Yahoo as the active stock-candle provider. It adds file-base
 
 ## Kotak Neo in Settings
 
-Open **Settings → Data providers → Kotak Neo API token**. Paste your consumer key / API token, then choose **Save token**. **Remove saved token** deletes the server's saved file. The password field clears after the request. Public status responses return configuration flags, never the token; the browser does not retain it in local storage or exports.
+Open **Administration → Kotak Neo → token and per-user sharing** (also linked from Settings). Configure or change the consumer key, then choose **Save token**. **Remove token** asks for an inline confirmation before deleting the server's saved file. The password field clears after the request. Public status responses return configuration flags, never the token; the browser does not retain it in local storage or exports.
 
 The local server stores it in `.cache/credentials/kotak-neo.json`. This is a private local file, not an encrypted credential vault. Restrict access to the application folder. It is ignored by Git. An optional `KOTAK_NEO_CONSUMER_KEY` environment variable or private `.env` file takes precedence; removing the saved file does not remove an environment variable. `.env.example` contains names only.
 

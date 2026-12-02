@@ -1,4 +1,5 @@
 import {istDate,IST_OFFSET_MS,minuteOfDay} from '../exchange-calendar.js';
+import {setInspectionReason,resetInspection} from '../inspection-state.js';
 import {readScoped,saveScoped} from '../account-storage.js';
 import {priceCandles} from '../price-candles.js';
 import {selectAnalysisWindow} from '../analysis-options.js';
@@ -12,6 +13,8 @@ import {rankStocks,aggregateBars,vwapSeries} from '../engine.js';
 import {createStockChart,preloadStockCharts} from '../chart-loader.js';
 import {layoutChartLabels} from '../chart-labels.js';
 const displayText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+window.addEventListener('keydown',event=>{if(parent!==window&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();event.stopImmediatePropagation();parent.postMessage({type:'orderbook-command'},location.origin);}},{capture:true});
+window.OrderbookInspect=setInspectionReason;window.addEventListener('orderbook-layout-change',resetInspection);window.addEventListener('pointerover',event=>{if(parent!==window&&event.pointerType!=='touch')setInspectionReason('pointer',!!event.target.closest('.ticket,.tile,.bridge,#inspector,.nr-stock,.nr-hero,.nr-popup,[data-nr-stock]'));},{capture:true});window.addEventListener('pointerout',event=>{if(parent!==window&&(!event.relatedTarget||!document.documentElement.contains(event.relatedTarget)))setInspectionReason('pointer',false);},{capture:true});
 window.OB_PEEK=false;window.OB_TERMINAL_ACTIVE=parent===window;
 window.OBF_LOGOS={v:'',m:{}};window.OrderbookNative=nativeTerminal;
 let resolveReady,revision='';
