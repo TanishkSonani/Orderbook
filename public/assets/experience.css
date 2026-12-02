@@ -22,3 +22,5 @@
 @media(max-width:720px){.kotak-verification{padding:12px}.kotak-verification .ux-form-grid{grid-template-columns:1fr}.kotak-verification input,.kotak-verification select{font-size:16px}}
 
 .verification-contracts{overflow:auto}.verification-contracts table{width:100%;border-collapse:collapse;font-size:11px}.verification-contracts th,.verification-contracts td{text-align:left;white-space:nowrap;padding:8px;border-bottom:1px solid var(--line)}
+
+.home-stock-preview .rank-position-note{font-size:10px;line-height:1.4;color:var(--muted);margin:6px 0}.home-stock-preview .rank-position-note[hidden]{display:none}

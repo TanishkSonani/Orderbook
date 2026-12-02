@@ -1,8 +1,11 @@
+import {setRankInspection} from './rank-position.js';
 export function createInspectionState(report){
- const reasons=new Set();let published=false;
- function publish(){const active=reasons.size>0;if(active!==published){published=active;report(active);}}
- return {set(reason,active){if(active)reasons.add(reason);else reasons.delete(reason);publish();},reset(){reasons.clear();publish();}};
+ const reasons=new Map();let previous='';
+ function publish(){const symbols=[...new Set(reasons.values())].sort(),key=JSON.stringify(symbols);if(key!==previous){previous=key;report(symbols);}}
+ return {set(reason,symbol){if(typeof symbol==='string'&&symbol)reasons.set(reason,symbol);else reasons.delete(reason);publish();},reset(){reasons.clear();publish();},get symbols(){return [...new Set(reasons.values())];}};
 }
-const state=createInspectionState(active=>{if(globalThis.parent!==globalThis)globalThis.parent.postMessage({type:'orderbook-inspecting',active},location.origin);});
-export const setInspectionReason=(reason,active)=>state.set(reason,active);
+let enabled=true;
+const state=createInspectionState(symbols=>{setRankInspection(symbols,enabled);if(globalThis.parent!==globalThis)globalThis.parent.postMessage({type:'orderbook-inspecting',symbols},location.origin);});
+export const setInspectionReason=(reason,symbol)=>state.set(reason,symbol);
 export const resetInspection=()=>state.reset();
+export function enableRankInspection(value){enabled=value===true;setRankInspection(state.symbols,enabled);}

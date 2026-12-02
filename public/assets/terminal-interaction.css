@@ -17,3 +17,5 @@
  .nr-sector-context .nr-sectors,.nr-sectors-open .nr-sector-context .nr-sectors{display:grid!important;position:static!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;max-height:none!important;overflow:visible!important;box-shadow:none!important}
  .nr-sectors button{min-height:44px!important;font-size:10px!important}
 }
+
+.rank-position-note{font:600 10px/1.4 var(--f-ui,system-ui);color:var(--ink-2);margin:6px 0}.rank-position-note[hidden]{display:none!important}

@@ -14,7 +14,9 @@ In Modern, **Display options → Chart emphasis → Selected stock → Stock** p
 
 ## Inspect without losing your place
 
-The **Freeze** button holds the displayed board while the backend continues scanning. Automatic holding while inspecting can be enabled in Settings. When a newer board arrives, choose **Apply latest** when ready. Changing session or scanner window deliberately releases the earlier context.
+Prices, candles, levels and rank labels keep updating for every stock, including the one you inspect. Settings can keep an inspected card in its current slot when its rank changes. Only then does the preview show **Position held while rank changes · data stays live**. Leaving the card/preview, closing its phone sheet or moving away from the app automatically restores the latest order; no Apply action is needed. Session and scanner-window changes clear older layout reservations.
+
+The explicit **Freeze** button is a separate manual whole-board control. Scans and alerts continue in the background; switch Freeze off to apply the latest board automatically, or use **Apply latest** to advance a manually frozen board.
 
 Stock freshness uses actual candle timestamps and IST session expectations. **Last session** is different from **Delayed**. Sample and imported candles have explicit provenance labels. **Data quality** lists stocks needing attention and explains their status.
 

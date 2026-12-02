@@ -328,7 +328,7 @@ function obRealPath(s) {
 // The box keeps its height while loading so the popup never jumps.
 function obInspectorChart(parent,s,w,h,T,kk,stack){
   if(!s.local)return;
-  const box=el('div','ichart',parent);css(box,{width:'100%',maxWidth:w,height:h,minWidth:0});
+  const box=parent.querySelector('.ichart')||el('div','ichart',parent);css(box,{width:'100%',maxWidth:w,height:h,minWidth:0});
   window.OrderbookTV.render(box,s.local);
 }
 /* peek mode (user request: hovering a stock on the Home page opens this same popup). Home loads the page hidden with
@@ -389,16 +389,16 @@ function applyYahooStock(M,s){
 function modelSkeleton(D){
  const stocks=D.stocks.map(stock=>({...stock}));
  if(stocks.some(stock=>!stock.local))throw Error('Terminal requires analyzed OHLCV stocks');
- const lanes=window.OrderbookUI.orderFlowLanes(stocks),bulls=lanes.filter(s=>s.g==='bull'),bears=lanes.filter(s=>s.g!=='bull').reverse();
+ const lanes=window.OrderbookUI.rankPositions.order('classic-lanes',window.OrderbookUI.orderFlowLanes(stocks)),bulls=lanes.filter(s=>s.g==='bull'),bears=lanes.filter(s=>s.g!=='bull').reverse();
  lanes.forEach((s,i)=>{s.lane=i;s.side=s.g==='bull'?1:-1;s.sel=!!s.top;s.event=false;s.pick=0;});
  const M={D,stocks,lanes,bulls,bears,bySym:Object.fromEntries(stocks.map(s=>[s.s,s])),secMap:Object.fromEntries(D.sectors.map(s=>[s.sec,s])),nBull:bulls.length,nBear:bears.length,nBullAll:bulls.length,nBearAll:bears.length,eventSym:''};
  return M;
 }
 function finishModel(M){
  const {bulls,bears,stocks}=M;
- const picks=list=>list.filter(s=>s.local.leader).sort((a,b)=>a.local.leaderRank-b.local.leaderRank).slice(0,3);
- M.buyPicks=picks(bulls);M.sellPicks=picks(bears);for(const list of [M.buyPicks,M.sellPicks])list.forEach((s,i)=>s.pick=i+1);
- const columns=(list,picks)=>{const rest=list.filter(s=>s.sel&&!picks.includes(s));return {c1:picks.slice(),c2:rest.slice(0,4),c3:rest.slice(4,9),c4:rest.slice(9)};};
+ const picks=(list,side)=>window.OrderbookUI.rankPositions.order('classic-picks-'+side,list.filter(s=>s.local.leader).sort((a,b)=>a.local.leaderRank-b.local.leaderRank).slice(0,3),{candidates:list,limit:3,rank:s=>s.local.leaderRank||0});
+ M.buyPicks=picks(bulls,1);M.sellPicks=picks(bears,-1);for(const list of [M.buyPicks,M.sellPicks])list.forEach((s,i)=>s.pick=i+1);
+ const columns=(list,picks)=>{const rest=window.OrderbookUI.rankPositions.order('classic-board-'+list[0]?.side,list.filter(s=>s.sel&&!picks.includes(s)),{candidates:list.filter(s=>!picks.includes(s)),limit:Math.max(0,20-picks.length)});return {c1:picks.slice(),c2:rest.slice(0,4),c3:rest.slice(4,9),c4:rest.slice(9)};};
  M.mos={bull:columns(bulls,M.buyPicks),bear:columns(bears,M.sellPicks)};M.selected=stocks.filter(s=>s.sel);return M;
 }
 
@@ -2151,6 +2151,7 @@ function nodeFlare(id) { const n = document.getElementById(id); if (!n) return; 
 function shimmerStep(now) {
   const tiles = G.tiles.filter(t => !t.s.event && t.rd);
   const weighted = []; tiles.forEach(t => { weighted.push(t); if (t.pick) { weighted.push(t); weighted.push(t); } });
+  if(!weighted.length)return;
   for (let i = 0; i < 8; i++) {
     const t = weighted[Math.floor(Math.random() * weighted.length)]; const k = Math.floor(Math.random() * t.rd.rows);
     t.mul0[k] = t.mul[k]; t.mulT[k] = 0.9 + Math.random() * 0.2; t.tw[k] = now;
@@ -2483,6 +2484,7 @@ function setBrush(h,e){
 }
 function applyBrush(h, e) {
   if(!M||window.OrderbookNative?.active)return;
+  window.OrderbookInspect?.('classic-brush',h?.kind==='stock'?h.sym:null);
   const st = $('#stage'); clearLit(); hideInspector(); obPulseMark(h);
   if (!h) { drawLens(M, G, $('#ladderWrap'), null); return; }
   st.classList.add('brush');
@@ -2541,12 +2543,12 @@ function inspectorSpark(parent, s, w, scale, h = 24, cls = '') {
 function showInspector(s, e) {
   const i = $('#inspector'); if (!i) return;
   i.style.setProperty('--sc', s.event ? '255,176,32' : SC[s.side]);
-  i.innerHTML = inspectorHTML(s);
+  window.OrderbookUI.patchMarkup(i,inspectorHTML(s)+'<div class="rank-position-note"'+(window.OrderbookUI.rankPositionNote(s.s)?'':' hidden')+'>'+window.OrderbookUI.rankPositionNote(s.s)+'</div><div class="ichart" data-render-key="inspector-chart"></div>');
   inspectorSpark(i, s, Math.round(92 * S.tx), S.s * S.dpr, Math.round(18 * S.tx), 'spk');
   i.classList.toggle('wide', !!(s.L && s.x && !s.event));   // a popup with a full-day chart gets the room for it
   obInspectorChart(i, s, Math.round(376 * S.tx), Math.round(238 * S.tx), S.tx, S.s * S.dpr, false);   // 238: 150 + the room the two-to-a-line stats freed, then +30% (user request)
   obLockNote(i);   // a locked preview: Access Locked on the chart, the Unlock line under it (terminal_locked.js)
-  window.OrderbookUI.detailButton(i,s.local);i._sym=s.s; i._cand = null; i._fixed = null;
+  window.OrderbookUI.detailButton(i,s.local);if(i._sym!==s.s){i._cand=null;i._fixed=null;}i._sym=s.s;
   i.classList.add('on'); placeInspector(e);
 }
 /* ---- inspector placement: never on another ticket, never over the lit chain, always fully on-stage ----
@@ -3648,7 +3650,7 @@ function phSheetShow(detent) {
   phDetent(detent || 'half');
 }
 function phSheetClose() {
-  window.OrderbookInspect?.('classic-phone-sheet', false);
+  window.OrderbookInspect?.('classic-phone-sheet', null);
   const sh = PH.sheet; if (!sh) return;
   const was = PH.sh.open;
   PH.sh.open = false; PH.sh.kind = ''; sh.classList.remove('on'); sh.setAttribute('aria-hidden', 'true');
@@ -3677,7 +3679,7 @@ function phDockFor(r) {
 /* open a stock: brush it, fill the sheet, bring the tapped element above the sheet */
 function phOpenStock(sym, list, o) {
   const s = M.bySym[sym]; if (!s) return;
-  window.OrderbookInspect?.('classic-phone-sheet', true);
+  window.OrderbookInspect?.('classic-phone-sheet', sym);
   o = o || {};
   PH.sh.kind = 'stock'; PH.sh.sym = sym; PH.sh.list = list && list.length ? list : [sym]; PH.sh.i = PH.sh.list.indexOf(sym);
   const first = !PH.sh.open;
@@ -3735,6 +3737,7 @@ function phSheetRender(refresh, keepTop) {
   if (k === 'sector' && !M.stocks.some(s => s.sec === PH.sh.sec)) { phSheetClose(); return; }
   // the body on show (a refresh still drawing sits hidden beside it); a newer render retires any older one in flight
   const shown = () => [...sh.querySelectorAll('.sbody')].find(x => x.style.visibility !== 'hidden');
+  const previousChart=refresh&&k==='stock'?shown()?.querySelector('.ichart'):null;
   const tok = PH.sh.tok = (PH.sh.tok || 0) + 1;
   // the stock list keeps its search field (and the keyboard) through a minute update: only the rows redraw
   if (refresh && k === 'list' && PH.sh.redraw && sh.querySelector('.phsearch input')) { const ob = shown(), top = ob ? ob.scrollTop : 0; PH.sh.redraw(); if (ob) ob.scrollTop = top; return; }
@@ -3760,6 +3763,7 @@ function phSheetRender(refresh, keepTop) {
   bd.style.visibility = 'hidden'; bd.style.position = 'absolute';
   sh.appendChild(bd);
   const s = M.bySym[PH.sh.sym], w = phSheetW();
+  if(previousChart?._stock?.symbol===s.s)bd.appendChild(previousChart);
   inspectorSpark(bd, s, w, S.dpr, 26, 'phspark');
   obInspectorChart(bd, s, w, 222, 1, S.dpr, true);   // 222: the phone sheet chart (185, the room the two-to-a-line stats freed, then +20%: owner request)
   obLockNote(bd);   // a locked preview: Access Locked on the chart, the Unlock line under it (terminal_locked.js)
@@ -3797,6 +3801,7 @@ function phSheetStock(hd, bd) {
   j.innerHTML = `<button data-act="jump" data-to="flow">Flow</button>` + (T && !bay ? `<button data-act="jump" data-to="tile">Tile</button>` : '') +
     (bay ? `<button data-act="jump" data-to="tile">Tile</button><button data-act="jump" data-to="setup">${s.event ? 'Event' : 'Setup'}</button>` : '');
   if (PH.sh.list && PH.sh.list.length > 1) el('span', 'pos', q, `${PH.sh.i + 1}<i>/</i>${PH.sh.list.length}`);
+  const positionNote=window.OrderbookUI.rankPositionNote(s.s);if(positionNote)el('p','rank-position-note',bd,positionNote);
   if (g2) { if ((sh.clientWidth || window.innerWidth) < 430) g2.classList.add('ph2'); bd.appendChild(g2); }
 }
 /* the quote line fits one row: a line wider than the sheet stacks the move under the price (the row keeps a chip's
@@ -5106,13 +5111,15 @@ async function refreshTerminal(d){
   // Complete the card counters before the prepared cards become visible.
   for(const ticket of geometry.tickets){ticket.el?.querySelectorAll('circle.fg').forEach(c=>{c.style.strokeDashoffset=(+c.dataset.c*(1-+c.dataset.v/100)).toFixed(2);});ticket.el?.querySelectorAll('.pc[data-v]').forEach(p=>p.textContent=pctStr(+p.dataset.v));}
   await refreshYield();if(!current())return;
-  const keep=obFindKeep();FX.hover=null;FX.pinned=null;$('#stage').classList.remove('brush');$('#inspector')?.classList.remove('on');
+  const keep=obFindKeep(),brush=FX.hover,pinned=FX.pinned,inspected=$('#inspector')?.classList.contains('on')?$('#inspector')._sym:null;FX.hover=null;FX.pinned=null;$('#stage').classList.remove('brush');$('#inspector')?.classList.remove('on');
   M=model;G=geometry;C5N=Math.max(1,Math.ceil(((M.D.meta.closeMinute??930)-obOpenMin())/5));
   for(const [id,root]of Object.entries(roots)){$('#'+id).replaceChildren(...root.childNodes);if(id==='ladderWrap')$('#'+id)._lens=root._lens;}
-  PULSE=nextPulse;if(PULSE)requestAnimationFrame(t=>obPulseFrame(PULSE,t));afterRender();obFindRestore(keep);
+  PULSE=nextPulse;if(PULSE)requestAnimationFrame(t=>obPulseFrame(PULSE,t));afterRender();obFindRestore(keep);if(brush?.kind==='stock'&&M.bySym[brush.sym]){FX.hover=brush;FX.pinned=pinned;applyBrush(brush);if(inspected&&M.bySym[inspected])showInspector(M.bySym[inspected],null);}
   performance.mark('orderbook-refresh-painted');parent.postMessage({type:'orderbook-terminal-painted'},location.origin);
  }finally{roots.tiles.remove();roots.tickets.remove();roots.crest.remove();if(generation===refreshGeneration&&OBF_FEED.data===d&&!current())setTimeout(()=>OBF_FEED.onUpdate(d),0);}
 }
+window.addEventListener('orderbook-rank-layout',()=>{if(!window.OrderbookNative?.active&&OBF_FEED.data)refreshTerminal(OBF_FEED.data).catch(error=>console.warn('rank layout refresh failed',error));});
+window.addEventListener('orderbook-clear-preview',()=>{FX.hover=null;FX.pinned=null;applyBrush(null);if(PH?.sh?.open)phSheetClose();});
 OBF_FEED.onUpdate=function(d){if(window.OrderbookNative?.active)return;if(FX.show||stageBuilding){setTimeout(()=>{if(OBF_FEED.data===d)OBF_FEED.onUpdate(d);},300);return;}refreshTerminal(d).catch(error=>console.warn('refresh failed',error));};
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!window.OrderbookNative?.active&&G&&!S.stacked&&!FX.running){FX.running=true;FX.last=0;requestAnimationFrame(fxLoop);}});

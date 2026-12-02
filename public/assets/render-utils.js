@@ -15,7 +15,7 @@ function reconcile(parent,next){
   if(!node){node=source.cloneNode(true);parent.insertBefore(node,cursor);}else{
    if(node!==cursor){if(parent.moveBefore)parent.moveBefore(node,cursor);else parent.insertBefore(node,cursor);}
    if(node.nodeType===1){for(const attr of [...node.attributes])if(!source.hasAttribute(attr.name))node.removeAttribute(attr.name);for(const attr of [...source.attributes])if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);
-    const keepChart=node.classList.contains('nr-popup-chart')||node.hasAttribute('data-mini-stock')&&!source.childNodes.length;
+    const keepChart=node.classList.contains('nr-popup-chart')||node.classList.contains('ichart')&&source.getAttribute('data-render-key')==='inspector-chart'||node.hasAttribute('data-mini-stock')&&!source.childNodes.length;
     if(!keepChart)reconcile(node,source);
    }else if(node.nodeValue!==source.nodeValue)node.nodeValue=source.nodeValue;
   }

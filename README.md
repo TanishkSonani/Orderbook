@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-4.1.1-5B6EF5)
+![Version](https://img.shields.io/badge/version-4.2.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-1-009C6D)
 
 Orderblock is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -17,6 +17,10 @@ Orderblock is a local-first market analysis terminal for traders who want one vi
 
 Market logic and displayed trading dates use **IST**, independently of hosting or browser region. One shared backend scan runs during exchange hours, with a closing catch-up and bounded recovery. Complete closing data sleeps until the next session. See [the fetching policy](docs/market-time-and-fetching.md).
 
+## New in 4.2
+
+Every stock—including the inspected stock—keeps receiving current prices, candles and setup data. An inspected card can retain its slot when its rank changes; moving away automatically restores the latest order. Classic and Modern previews retain their chart controller during live refreshes.
+
 ## New in 4.1
 
 Short landscape screens keep the app header and scan controls in two compact rows. Workspace actions remain available under **Tools**. Inspecting a cold chart no longer resizes the terminal.
@@ -27,7 +31,7 @@ Administration adds **Verify broker access**: consumer-key checks for quotes, fu
 
 ## New in 4.0
 
-A private workspace around the full-universe scan: saved views, synchronized stock comparisons, watchlist alerts, observed market changes, per-stock freshness and chart notes. Freeze rankings while inspecting, replay genuine captures in a docked timeline and find stocks, sectors or actions with Ctrl/Cmd K.
+A private workspace around the full-universe scan: saved views, synchronized stock comparisons, watchlist alerts, observed market changes, per-stock freshness and chart notes. Keep inspected cards steady through rank changes while all stock data stays live, replay genuine captures in a docked timeline and find stocks, sectors or actions with Ctrl/Cmd K.
 
 Detailed charts add optional completed-candle indicators and a deliberate order-block-method disclosure. Administration now groups Kotak token state, readiness checks, default sharing and per-user overrides. A saved consumer key does not activate or validate a live broker feed.
 
