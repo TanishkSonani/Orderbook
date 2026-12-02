@@ -61,3 +61,8 @@ test('changing or removing a key invalidates all admin sessions including a pend
 test('authenticated broker base URLs preserve their returned service path',async()=>{
  const f=fixture();await f.service.run('admin','login',input);f.service.fetch=async()=>json({data:{token:'trade',sid:'sid',baseUrl:'https://mis.kotaksecurities.com/service/'}});await f.service.run('admin','validate',{mpin:'123456'});let target;f.service.fetch=async url=>{target=url;return json([{ltp:'10'}]);};await f.service.run('admin','probe',{kind:'quote',segment:'nse_cm',instrument:'1333'});assert.match(target,/kotaksecurities\.com\/service\/script-details\//);
 });
+
+test('readiness consumes the verification owner’s sample facts and revoked sessions retain their failure result',async()=>{
+ const {checkKotakConnection}=await import('../server/kotak-diagnostics.mjs');const f=fixture(),sample=await f.service.run('admin','probe',{kind:'quote',segment:'nse_cm',instrument:'1333'}),ready=await checkKotakConnection({status:async()=>({saved:true})},{verification:sample});assert.equal(ready.tokenValidated,true);assert.equal(ready.connected,false);assert.equal(ready.state,'scanner-pending');assert.equal(ready.checks.find(check=>check.name==='Market-data sample access').state,'passed');
+ f.service.fetch=async()=>json({error:'expired'},401);const revoked=await f.service.run('admin','probe',{kind:'quote',segment:'nse_cm',instrument:'1333'});assert.equal(revoked.authenticated,false);assert.equal(revoked.checks[0].state,'failed');
+});

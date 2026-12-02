@@ -42,7 +42,7 @@ export function createUtilityApi(market,cacheDir,{authorizeWrite,onMarketAnalysi
     await sendJson(req,res,await kotak.run(authorized.user.id,action,input));return true;
    }
    await market.ready;
-   if(p==='/api/providers/kotak-neo/check'){if(req.method!=='POST')throw fail('Use POST to check the connection',405);await sendJson(req,res,await checkKotakConnection(credentials));return true;}
+   if(p==='/api/providers/kotak-neo/check'){if(req.method!=='POST')throw fail('Use POST to check the connection',405);await sendJson(req,res,await checkKotakConnection(credentials,{verification:authorized?.user?.id?await kotak.run(authorized.user.id,'status'):undefined}));return true;}
    if(p==='/api/providers/kotak-neo/credentials'){if(req.method==='POST'){if(!String(req.headers['content-type']).startsWith('application/json'))throw fail('Use JSON to save credentials',415);const input=JSON.parse((await body(req,8192)).toString('utf8'));const status=input.clear===true?await credentials.clear():await credentials.save(input.token);kotak.invalidate();await sendJson(req,res,status);}else await sendJson(req,res,await credentials.status());return true;}
    if(p==='/api/providers'){await derivatives.ready;await sendJson(req,res,{providers:providerRegistry(derivatives.status(),await credentials.status(),market.provider.descriptor),activeCandles:market.providerId,activeCandlesName:market.provider.descriptor.name});return true;}
    if(p==='/api/market/changes'){const after=Number(q.get('after')||0),limit=Number(q.get('limit')||100);if(!Number.isFinite(after)||after<0||!Number.isInteger(limit)||limit<1||limit>500)throw fail('Invalid change-feed cursor or page size');await sendJson(req,res,await insights.list({after,limit}));return true;}

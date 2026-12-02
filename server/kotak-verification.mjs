@@ -97,7 +97,7 @@ export class KotakVerification{
      if(kind==='history'){const valid=rows.filter(row=>Array.isArray(row)&&row.length>=6&&Number.isFinite(Date.parse(row[0]))&&row.slice(1,6).every(value=>finite(value)!==null));if(valid.length!==rows.length)throw problem('Historical response contains malformed candles.',502);summary.firstCandle=valid[0][0];summary.lastCandle=valid.at(-1)[0];summary.oiVerified=valid.some(row=>row[6]!=null&&Number.isFinite(Number(row[6])));}
     }
     const check={kind,state:'passed',checkedAt:this.now(),elapsedMs:this.now()-start,summary};state.checks=[...state.checks.filter(check=>check.kind!==kind),check];return {...this.status(state),result:check};
-   }catch(error){const check={kind,state:'failed',checkedAt:this.now(),elapsedMs:this.now()-start,message:error.message};state.checks=[...state.checks.filter(check=>check.kind!==kind),check];if(error.brokerStatus===401||error.brokerStatus===403){this.sessions.delete(owner);return {...this.status(null),result:check};}return {...this.status(state),result:check};}
+   }catch(error){const check={kind,state:'failed',checkedAt:this.now(),elapsedMs:this.now()-start,message:error.message};state.checks=[...state.checks.filter(check=>check.kind!==kind),check];if(error.brokerStatus===401||error.brokerStatus===403){this.sessions.delete(owner);return {...this.status(null),checks:[check],result:check};}return {...this.status(state),result:check};}
   }finally{this.busy.delete(owner);}
  }
 }
