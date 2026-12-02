@@ -1,3 +1,4 @@
+import {KotakVerification} from './kotak-verification.mjs';
 import {checkKotakConnection} from './kotak-diagnostics.mjs';
 import {InsightStore} from './insight-store.mjs';
 import {CredentialStore} from './credential-store.mjs';
@@ -16,6 +17,7 @@ async function body(req,limit=15*1024*1024){return new Promise((resolve,reject)=
 export function createUtilityApi(market,cacheDir,{authorizeWrite,onMarketAnalysis}={}){
  const insights=new InsightStore(path.join(cacheDir,'insights',market.providerId||'yahoo'));
  const credentials=new CredentialStore(path.join(cacheDir,'credentials')),boards=new BoardService(market),derivatives=new DerivativeStore(path.join(cacheDir,'derivatives')),benchmark=new BenchmarkService(cacheDir),archives=new ArtifactStore(path.join(cacheDir,'exchange-eod')),logos=new LogoStore(path.join(cacheDir,'logos'));
+ const kotak=new KotakVerification(credentials);
  market.onSnapshot=async snapshot=>{const result=await boards.analyze(snapshot),rankings=result.rows.map(s=>[s.symbol,s.rank,s.score,s.direction==='bullish'?1:-1,s.pick]);const work=await Promise.allSettled([insights.observe(result.rows,result.contentKey),Promise.resolve().then(()=>onMarketAnalysis?.(result.rows,snapshot.status)),market.recorder?.record(snapshot,rankings,result.cutoff)]);market.featureErrors=Object.fromEntries(work.flatMap((item,index)=>item.status==='rejected'?[[['changes','alerts','recording'][index],item.reason?.message||'Unavailable']]:[]));};
  const options=url=>{const q=url.searchParams,result={window:q.get('window')||'day'};if(q.has('asOf'))result.asOf=Number(q.get('asOf'));return result;};
  const enrich=async board=>{await derivatives.ready;return {...board,analysis:{...board.analysis,contentKey:board.analysis.contentKey+'|oi:'+derivatives.revision},derivatives:derivatives.status(),stocks:board.stocks.map(stock=>({...stock,boardToken:board.token,derivatives:stock.analysis.available?derivatives.view(stock.symbol,{start:stock.analysis.start,end:stock.analysis.end}):{futures:{available:false,reason:stock.analysis.reason},accumulation:{available:false,reason:'Analysis window unavailable'},optionChains:[]}}))};};
@@ -24,14 +26,24 @@ export function createUtilityApi(market,cacheDir,{authorizeWrite,onMarketAnalysi
   if(!p.startsWith('/api/market/')&&!p.startsWith('/api/sessions')&&!p.startsWith('/api/derivatives/')&&!p.startsWith('/api/archives/')&&!p.startsWith('/api/logos/')&&p!=='/api/providers'&&!p.startsWith('/api/providers/'))return false;
   try{
    if(!['GET','HEAD','POST'].includes(req.method))throw fail('Method not allowed',405);
-   const write=['/api/derivatives/import','/api/archives/import','/api/logos/import','/api/providers/kotak-neo/credentials','/api/providers/kotak-neo/check'].includes(p);
+   const verification=p.startsWith('/api/providers/kotak-neo/verify/');let authorized;
+   const write=verification||['/api/derivatives/import','/api/archives/import','/api/logos/import','/api/providers/kotak-neo/credentials','/api/providers/kotak-neo/check'].includes(p);
    if(req.method==='POST'){
     if(!write)throw fail('Method not allowed',405);
-    if(authorizeWrite)await authorizeWrite(req);else{const origin=req.headers.origin;if(origin&&!['http://localhost:'+url.port,'http://127.0.0.1:'+url.port].includes(origin))throw fail('Use this application origin to import data.',403);}
-   }else if(write&&p!=='/api/providers/kotak-neo/credentials')throw fail('Use POST for imports',405);
+    if(authorizeWrite)authorized=await authorizeWrite(req);else{const origin=req.headers.origin;if(origin&&!['http://localhost:'+url.port,'http://127.0.0.1:'+url.port].includes(origin))throw fail('Use this application origin to import data.',403);}
+   }else if(write&&p!=='/api/providers/kotak-neo/credentials')throw fail(verification?'Use POST for verification':'Use POST for imports',405);
+   if(verification){
+    if(!authorized?.user?.id)throw fail('Administrator access required',403);
+    const action=p.slice('/api/providers/kotak-neo/verify/'.length);
+    if(!['status','login','validate','probe','disconnect'].includes(action))throw fail('Unknown verification action',404);
+    if(!String(req.headers['content-type']).startsWith('application/json'))throw fail('Use JSON for verification',415);
+    let input;try{input=JSON.parse((await body(req,8192)).toString('utf8'));}catch{throw fail('Invalid JSON');}
+    if(!input||typeof input!=='object'||Array.isArray(input))throw fail('Send a JSON object');
+    await sendJson(req,res,await kotak.run(authorized.user.id,action,input));return true;
+   }
    await market.ready;
    if(p==='/api/providers/kotak-neo/check'){if(req.method!=='POST')throw fail('Use POST to check the connection',405);await sendJson(req,res,await checkKotakConnection(credentials));return true;}
-   if(p==='/api/providers/kotak-neo/credentials'){if(req.method==='POST'){if(!String(req.headers['content-type']).startsWith('application/json'))throw fail('Use JSON to save credentials',415);const input=JSON.parse((await body(req,8192)).toString('utf8'));await sendJson(req,res,input.clear===true?await credentials.clear():await credentials.save(input.token));}else await sendJson(req,res,await credentials.status());return true;}
+   if(p==='/api/providers/kotak-neo/credentials'){if(req.method==='POST'){if(!String(req.headers['content-type']).startsWith('application/json'))throw fail('Use JSON to save credentials',415);const input=JSON.parse((await body(req,8192)).toString('utf8'));const status=input.clear===true?await credentials.clear():await credentials.save(input.token);kotak.invalidate();await sendJson(req,res,status);}else await sendJson(req,res,await credentials.status());return true;}
    if(p==='/api/providers'){await derivatives.ready;await sendJson(req,res,{providers:providerRegistry(derivatives.status(),await credentials.status(),market.provider.descriptor),activeCandles:market.providerId,activeCandlesName:market.provider.descriptor.name});return true;}
    if(p==='/api/market/changes'){const after=Number(q.get('after')||0),limit=Number(q.get('limit')||100);if(!Number.isFinite(after)||after<0||!Number.isInteger(limit)||limit<1||limit>500)throw fail('Invalid change-feed cursor or page size');await sendJson(req,res,await insights.list({after,limit}));return true;}
    if(p==='/api/market/board'){await sendJson(req,res,await enrich(await boards.board(options(url))));return true;}

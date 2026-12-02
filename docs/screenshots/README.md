@@ -1,18 +1,20 @@
 # Product screenshot gallery
 
-Classic/Modern desktop, mobile Market, setups, login and calendar captures were refreshed for **3.0.0**, using the latest available Yahoo **1 December 2026** session with **218/218 stocks**. Remaining Home, detail, journal and watchlist captures document earlier releases and the 27 November session. Each capture uses an isolated browser profile. These screenshots are documentation, not a live quote stream.
+Light-mode Classic/Modern terminals, Home, expanded sectors, navigation, settings and stock details were refreshed for **4.1.0**, using the Yahoo **1 December 2026** session with **218/218 stocks**. Landscape adds an 844×390 capture of the compact toolbar. Older dark, login, calendar and journal captures document their respective earlier releases. Each capture uses an isolated browser profile. These screenshots are documentation, not a live quote stream.
 
-Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Some panels are captured at their full content height. Journal entries and the example trading results are **fictional documentation data**, not personal trades or performance claims.
+Desktop captures use a 1600×1000 viewport; mobile captures use 390×844. Landscape uses 844×390. Some panels are captured at their full content height. Journal entries and the example trading results are **fictional documentation data**, not personal trades or performance claims.
 
 ## Market overview
 
 ![Home dashboard in dark mode](home-dark.png)
 
+![Home dashboard in light mode (4.1.0)](home-light.png)
+
 ## Classic terminal — dark (3.0.0)
 
 ![Default Classic terminal with flow, sectors, rankings and six leader cards in dark mode](classic-terminal-dark.png)
 
-## Classic terminal — light (3.0.0)
+## Classic terminal — light (4.1.0)
 
 ![Default Classic terminal showing the same recorded session in light mode](classic-terminal-light.png)
 
@@ -156,3 +158,9 @@ This genuine recorded early-session board from 30 November 2026 shows unconfirme
 These captures use the latest cached 1 December 2026 Yahoo session. The login phone is explicitly illustrative. The screenshot suite also checks 320px and 390px widths; private production accounts and broker tokens are excluded.
 
 ![Kotak token readiness and sharing controls, using illustrative test accounts](kotak-sharing-readiness.png)
+
+## Compact landscape — light (4.1.0)
+
+![Modern chart with compact landscape headers and Tools menu](terminal-landscape-light.png)
+
+[Verify Kotak access](../kotak-verification.md).

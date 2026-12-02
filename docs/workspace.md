@@ -55,7 +55,7 @@ Views, rules, notes, comparison symbols and preferences sync through the existin
 
 Administrators manage **Kotak Neo → token and per-user sharing** in Administration. Settings links to these same controls. Token state offers Configure when absent, and Change/Remove when saved. The value is never returned in status responses or workspace exports.
 
-**Check connection** currently checks readiness and explicitly reports that authentication is required. A saved consumer key alone is not a broker login: the Kotak session needs registered account details, a current TOTP and MPIN validation. The live adapter remains pending, so no token-validity, connection or live-OI success is claimed.
+**Readiness checklist** describes scanner activation requirements. **Verify broker access** runs real read-only requests: quotes, futures contracts/OI, option chains and history use the consumer key alone. Optional TOTP + MPIN authentication enables the server-IP check. Verified samples do not activate the shared scanner or prove full-universe coverage. See [the verification guide](kotak-verification.md).
 
 User sharing defaults to blocked. Set a global default and individual **Use default / Allow / Block** overrides. Administrators retain access. Enforcement belongs to the backend, including session review routes. Non-Yahoo providers use separate historical/recording namespaces; the existing Yahoo directories remain compatible. Revoking Kotak access also hides Kotak-derived private alert events from that account.
 

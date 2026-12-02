@@ -199,7 +199,7 @@ Restart the server after backend changes and hard-refresh the page (Ctrl+F5 on W
 
 ## Providers, tokens and recorded sessions
 
-Open **Administration → Kotak Neo → token and per-user sharing** (also linked from Settings) to save or remove a local consumer key / API token. The field clears after saving; the token is retained by the local server, not the browser. This prepares a future adapter and does not activate a live Kotak feed. You can also supply the optional environment names in [.env.example](.env.example). Keep a real .env private.
+Open **Administration → Kotak Neo → token and per-user sharing** (also linked from Settings) to save or remove a local consumer key / API token. The field clears after saving; the token is retained by the local server, not the browser. Use **Verify broker access** to test quotes, futures OI, option chains and candles. These checks do not activate a Kotak scanning feed. See [the verification guide](docs/kotak-verification.md). You can also supply the optional environment names in [.env.example](.env.example). Keep a real .env private.
 
 Settings also imports genuine futures/options JSON, exchange EOD CSV/ZIP files and optional local logos. [Read the formats, validation rules and private storage locations](docs/providers-and-recordings.md). OI-derived panels need those actual imports; Yahoo alone cannot populate them.
 
@@ -218,4 +218,4 @@ The top-stock cards remain visible before order blocks form. Awaiting order bloc
 
 ## Workspace tools and provider access
 
-See [the workspace guide](docs/workspace.md) for saved views, comparisons, completed-candle indicators, chart notes, private alerts, genuine-capture replay and Kotak sharing. Configure Kotak tokens in Administration (linked from Settings). Token presence is separate from authenticated connection readiness; the live adapter remains pending. Existing Yahoo session paths and account databases are preserved.
+See [the workspace guide](docs/workspace.md) for saved views, comparisons, completed-candle indicators, chart notes, private alerts, genuine-capture replay and Kotak sharing. Configure Kotak tokens in Administration (linked from Settings). Consumer-key market-data verification and optional TOTP session verification are separate from shared-scanner activation; the scanning adapter remains pending. Existing Yahoo session paths and account databases are preserved.

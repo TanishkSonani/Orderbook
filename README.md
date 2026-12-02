@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-4.0.0-5B6EF5)
+![Version](https://img.shields.io/badge/version-4.1.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-1-009C6D)
 
 Orderblock is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -16,6 +16,14 @@ Orderblock is a local-first market analysis terminal for traders who want one vi
 ## Market time and data fetching
 
 Market logic and displayed trading dates use **IST**, independently of hosting or browser region. One shared backend scan runs during exchange hours, with a closing catch-up and bounded recovery. Complete closing data sleeps until the next session. See [the fetching policy](docs/market-time-and-fetching.md).
+
+## New in 4.1
+
+Short landscape screens keep the app header and scan controls in two compact rows. Workspace actions remain available under **Tools**. Inspecting a cold chart no longer resizes the terminal.
+
+Administration adds **Verify broker access**: consumer-key checks for quotes, futures OI, option chains and historical candles; optional TOTP/MPIN authentication for server-IP verification; and a downloadable report without credentials. See [the Kotak verification guide](docs/kotak-verification.md).
+
+![Modern light-mode terminal in landscape with compact controls](docs/screenshots/terminal-landscape-light.png)
 
 ## New in 4.0
 
@@ -69,13 +77,13 @@ Orderblock now includes Google and administrator-created password logins, privat
 4. **Inspect the zone.** Hover a setup card and click anywhere on the popup to open the detailed chart. Review the band, VWAP, invalidation and risk/reward.
 5. **Size and record.** Use the risk calculator, then record your own decision and outcome in the journal.
 
-Orderblock does **not** place orders or connect to a brokerage account.
+Orderblock does **not** place orders. Administrators can verify read-only Kotak market-data access; the shared scanner continues using Yahoo.
 
 ## Product tour
 
 ### Classic terminal — the default view
 
-Classic brings the full-universe flow chart, sector labels, ranked boards and three bullish/three bearish leader cards into one screen. These captures show the latest available **1 December 2026** candle session with **218/218 stocks**, in version **4.0.0**. Choose **Display options → Layout** to switch between Classic and Modern.
+Classic brings the full-universe flow chart, sector labels, ranked boards and three bullish/three bearish leader cards into one screen. These captures show the latest available **1 December 2026** candle session with **218/218 stocks**, with the light capture refreshed for **4.1.0**. Choose **Display options → Layout** to switch between Classic and Modern.
 
 **Dark mode**
 
