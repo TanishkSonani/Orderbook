@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-4.2.1-5B6EF5)
+![Version](https://img.shields.io/badge/version-4.3.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-1-009C6D)
 
 Orderblock is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -16,6 +16,10 @@ Orderblock is a local-first market analysis terminal for traders who want one vi
 ## Market time and data fetching
 
 Market logic and displayed trading dates use **IST**, independently of hosting or browser region. One shared backend scan runs during exchange hours, with a closing catch-up and bounded recovery. Complete closing data sleeps until the next session. See [the fetching policy](docs/market-time-and-fetching.md).
+
+## New in 4.3
+
+A focused interface refinement: readable mobile journal filters, consistent settings fields, clearer empty feedback, improved button contrast and quieter sign-in chrome. The existing palette, typefaces, charts and workflows are preserved. See [frontend design principles](docs/frontend-design.md).
 
 ## New in 4.2
 
