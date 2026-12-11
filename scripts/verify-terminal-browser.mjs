@@ -11,7 +11,7 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
  try{
   for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
    const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('http://orderblock.test/**',async route=>{const url=new URL(route.request().url());if(url.pathname==='/'){await route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><link rel="stylesheet" href="/assets/responsive-terminal.css"><style>:root{--bg:white;--ink:black;--hair:#ccc;--bull:green;--bear:red;--f-ui:Arial;--f-num:monospace}*{box-sizing:border-box}body{margin:0}</style></head><body></body></html>'});return;}const file=path.join(root,url.pathname);await route.fulfill({contentType:file.endsWith('.css')?'text/css':'text/javascript',body:await fs.readFile(file)});});
+   await page.route('http://orderblock.test/**',async route=>{const url=new URL(route.request().url());if(url.pathname==='/'){await route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><link rel="stylesheet" href="/assets/responsive-terminal.css"><link rel="stylesheet" href="/assets/terminal-interaction.css"><style>:root{--bg:white;--ink:black;--hair:#ccc;--bull:green;--bear:red;--f-ui:Arial;--f-num:monospace}*{box-sizing:border-box}body{margin:0}</style></head><body></body></html>'});return;}const file=path.join(root,url.pathname);await route.fulfill({contentType:file.endsWith('.css')?'text/css':'text/javascript',body:await fs.readFile(file)});});
    await page.goto('http://orderblock.test/');
    await page.evaluate(async()=>{const {nativeTerminal}=await import('/assets/responsive-terminal.js');window.terminal=nativeTerminal;const start=Date.UTC(2026,11,1,3,45);window.day=['ALPHA','BETA'].map((symbol,i)=>({symbol,name:symbol,sector:'BANK',direction:i?'bearish':'bullish',change:i?-1:1,score:60,rank:1,leader:true,leaderRank:1,price:100,zone:null,stop:null,target1:null,zones:[],bars:[],flowReturn:i?-1:1,analysis:{available:true,window:'day',start,end:start+120000},flow:{start,baseline:100,times:[start,start+60000],closes:[100,i?99:101]}}));terminal.setOptions({layout:'responsive',benchmark:false});terminal.render(day,{});});
    await page.waitForSelector('.nr-path');const initial=await page.locator('.nr-endpoint').evaluateAll(nodes=>nodes.map(node=>({symbol:node.dataset.nrStock,time:node.dataset.time})));
@@ -36,6 +36,14 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
    assert.ok(+focusStyle.bright>+focusStyle.muted*10);assert.match(focusStyle.blur,/blur/);
    await page.locator('.nr-path').first().dispatchEvent('pointerout');assert.equal(await page.locator('.nr-path.bear.highlighted').count(),1);
    await page.evaluate(()=>terminal.setOptions({emphasis:'all'}));await page.waitForFunction(()=>!document.querySelector('.nr-path.dimmed'));
+   if(viewport.width===390){
+    const input=await page.context().newCDPSession(page),send=(type,points)=>input.send('Input.dispatchTouchEvent',{type,touchPoints:points.map((p,i)=>({...p,id:i+1}))});
+    await page.locator('.nr-flow').scrollIntoViewIfNeeded();const rect=await page.locator('.nr-flow').boundingBox(),x=rect.x+rect.width*.4,y=rect.y+rect.height*.45;
+    await send('touchStart',[{x,y}]);await send('touchMove',[{x:x+30,y:y+1}]);await page.waitForTimeout(50);assert.equal(await page.locator('.nr-scrub-label').isVisible(),true,'Horizontal drag must retain inspection after capture transfers from its SVG child');
+    await send('touchEnd',[]);await page.waitForSelector('.nr-popup:not([hidden])',{timeout:2000});await page.locator('[data-nr-close]').click();
+    await send('touchStart',[{x,y}]);await send('touchCancel',[]);assert.equal(await page.locator('.nr-scrub-label').isVisible(),false);assert.equal(await page.locator('.nr-popup').isVisible(),false);
+    await input.detach();
+   }
    await page.evaluate(async()=>{terminal.dispose();const root=document.createElement('div');root.id='market-tools';document.body.append(root);const {mountMarketTools}=await import('/assets/market-tools.js');window.opts={layout:'classic',window:'day',sectorMetric:'change',emphasis:'all',sector:'all',showFlat:false,flatThreshold:.1};window.tools=mountMarketTools({getOptions:()=>opts,getState:()=>({view:'terminal',snapshot:day}),setOptions:async next=>{Object.assign(opts,next);},toast:message=>{throw Error(message);}});});
    await page.addStyleTag({url:'/assets/controls.css'});
    for(const layout of ['classic','responsive']){

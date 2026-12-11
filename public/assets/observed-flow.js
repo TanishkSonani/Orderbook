@@ -26,3 +26,11 @@ export function observedFlowGeometry(points,x,y){
  const path=points.map((point,i)=>{const px=x(point.time).toFixed(1),py=y(point.value).toFixed(1),position=px+','+py;if(i&&point.breakBefore)gaps.push('M'+previous+' L'+position);previous=position;if(i===points.length-1)endpoint={time:point.time,value:point.value,x:Number(px),y:Number(py)};return (!i||point.breakBefore?'M':'L')+position;}).join(' ');
  return {path,gapPath:gaps.join(' '),endpoint};
 }
+
+// Hit-test the same projected observations used to draw the SVG. Never bridge
+// missing candles or extend a stock past its last available observation.
+export function nearestObservedFlow(paths,x,y){
+ let nearest=null,distance=Infinity;
+ for(const path of paths){const p=path.points;if(!p.length||x<p[0].x||x>p.at(-1).x)continue;let lo=0,hi=p.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(p[mid].x<x)lo=mid;else hi=mid;}const a=p[lo],b=p[hi];if(b.breakBefore&&x>a.x&&x<b.x)continue;const atY=a.y+(b.y-a.y)*Math.max(0,Math.min(1,(x-a.x)/(b.x-a.x||1))),d=Math.abs(atY-y);if(d<distance){distance=d;nearest=path.symbol;}}
+ return nearest;
+}

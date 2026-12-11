@@ -19,7 +19,7 @@ Market logic and displayed trading dates use **IST**, independently of hosting o
 
 ## New in 4.3
 
-A focused interface refinement: readable mobile journal filters, consistent settings fields, clearer empty feedback, improved button contrast and quieter sign-in chrome. The existing palette, typefaces, charts and workflows are preserved. See [frontend design principles](docs/frontend-design.md).
+Refined Home, journal, settings, feedback and mobile sign-in, with secondary workspace tools tucked away on overview pages. Classic and Modern keep their chart layouts, with faster touch exploration: slide across a line to inspect a stock, then release for its preview. Vertical scrolling and pinch zoom remain available. See [frontend design principles and verification](docs/frontend-design.md).
 
 ## New in 4.2
 

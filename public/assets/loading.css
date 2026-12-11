@@ -14,7 +14,7 @@
 @media(max-width:720px){.skeleton-content{grid-template-columns:1fr 1fr}.skeleton-journal .skeleton-content{grid-template-columns:1fr 1fr}.skeleton-journal .skeleton-content>i{min-height:100px}.skeleton-journal::before{top:320px}.skeleton-form .skeleton-content{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.page-skeleton::after,.chart-loading::after{animation:none}}
 
-body[data-view=orderblocks] #orderblocks-view{display:block!important}body[data-view=liquidity] #liquidity-view{display:block!important}body[data-view=watchlist] #watchlist-view{display:block!important}body[data-view=journal] #journal-view{display:block!important}body[data-view=settings] #settings-view{display:block!important}body[data-view=feedback] #feedback-view{display:block!important}
+body[data-view=orderblocks] #orderblocks-view{display:block!important}body[data-view=liquidity] #liquidity-view{display:block!important}body[data-view=watchlist] #watchlist-view{display:block!important}body[data-view=journal] #journal-view{display:block!important}body[data-view=settings] #settings-view{display:var(--page-display,block)!important}body[data-view=feedback] #feedback-view{display:var(--page-display,block)!important}
 
 .chart-load-error{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;color:var(--muted,var(--ink-2));font:500 12px var(--mono,var(--f-ui));text-align:center}.chart-load-error button{font:inherit;padding:8px 16px;border:1px solid var(--line,var(--hair));border-radius:6px;background:var(--panel);color:inherit;cursor:pointer}
 

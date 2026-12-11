@@ -32,12 +32,12 @@ The Impeccable detector is evidence, not an instruction to remove the incumbent 
 
 ## Audit assessment
 
-Scope-limited engineering assessment; scores are review guidance rather than certification. Performance was inspected for newly introduced work, not benchmarked.
+Scope-limited engineering assessment; scores are review guidance rather than certification. The interaction benchmark below measures a bounded phone workflow; it does not establish full-session market performance.
 
 | Dimension | Before / 4 | After / 4 | Evidence or remaining limit |
 | --- | --- | --- | --- |
 | Accessibility | 2 | 3 | Primary actions now measure 6.77:1 dark / 5.54:1 light. Labels, keyboard focus, error recovery and target sizes checked. Full screen-reader review remains unverified. |
-| Performance | 3 | 3 | No added dependencies, requests, chart work or animation loops. Existing lazy-loader and terminal regressions pass. No new speed claim. |
+| Performance | 3 | 3 | Touch geometry is retained from the rendered observations. A bounded before/after input measurement is recorded below; live-feed and physical-device profiling remain outstanding. |
 | Theming | 3 | 4 | Shared tokens retained; primary-action contrast corrected. Actual preview pixels checked through light/dark/light switches. |
 | Responsive | 2 | 3 | Journal dates remain readable at six widths, with no page overflow; landscape controls verified. Physical Safari/Android testing remains outstanding. |
 | Implementation integrity | 3 | 4 | Shared primitives refined in place; redundant login decoration removed; established typography and market visualization retained. |
@@ -52,3 +52,29 @@ Same brand, content and sign-in flow. The sample phone remains farther down the 
 | Before | Refined |
 | --- | --- |
 | ![Previous mobile sign-in](screenshots/refinement-login-before.png) | ![Refined mobile sign-in](screenshots/refinement-login-after.png) |
+
+## Workspace composition and touch refinement
+
+The subsequent authorized layout pass preserves the product palette and chart view. Overview pages put scan, saved-view and alert controls under **Workspace tools**; Terminal retains its original control placement. Home uses divided utility sections, journal statistics share one grouped surface, Settings has section navigation and one aligned content column, and Feedback separates submission from report history. Phone sign-in appears before the longer feature story and existing illustration.
+
+Classic's touch-action declaration previously allowed the browser to claim horizontal drags. It now reserves horizontal motion for inspection and permits vertical scrolling and pinch zoom. Classic chooses the closest painted thread at the finger's horizontal position, rather than the thread's final rank row; ladder taps still resolve their row. Modern uses the same projected, rounded observations as its price paths, preserving missing-candle gaps and observation endpoints. Pointer capture belongs to the chart surface, so a bubbled capture-loss event from a child cannot terminate the gesture. Touch pointer-out cannot dismiss a preview after release. Cancellation and a second finger clear inspection without opening a chart.
+
+Modern retains projected points per draw and indexes stocks once per board revision. It no longer calls SVG geometry sampling thousands of times on pointer-down or performs a linear stock lookup for every highlighted node. Updating the selected symbol only reapplies emphasis when that symbol changes. Cache lifetime is one rendered flow/board revision; no provider or price result is cached by this change.
+
+### Bounded interaction measurement
+
+Headless Edge on the same machine, 390×844 CSS pixels, genuine retained candles for 218 stocks, three synthetic touch-start/cancel cycles on a warm local page. Both runs perform equivalent touch selection; browser frame gaps cover the short input sequence, not a sustained FPS claim. Geometry calls count only getPointAtLength in the touch handler.
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| Touch-start handler, three runs | 117.6 / 112.7 / 112.8 ms | 2.3 / 0.5 / 0.8 ms |
+| SVG point sampling calls | 32,046 | 0 |
+| Longest observed frame gap | 100 ms | 17.5 ms |
+
+CPU time, process-family peak memory, cold network loading and live-market update bursts were not measured in this bounded interaction check. These figures are local observations, not performance guarantees.
+
+Real browser touch input additionally verifies dragging and release-to-preview in both chart views, Modern cancellation, vertical-scroll delegation and cancellation for a second finger. Existing browser regressions check Day/hour/15-minute recovery, emphasis, chart palette pixels and retained controllers. Unit regressions cover price-path hit selection, missing intervals and endpoint boundaries. Physical iOS/Android and screen-reader testing remain unverified.
+
+| Desktop settings | Mobile Classic line inspection |
+| --- | --- |
+| ![Settings with section navigation](screenshots/refinement-settings-dark.png) | ![Slide to inspect a stock in Classic](screenshots/refinement-classic-touch.png) |

@@ -798,7 +798,7 @@ body.stacked #stack{max-width:none;margin:0;padding:0;-webkit-touch-callout:none
 #stack.brush .phspine,#stack.brush .phnode{opacity:.4}
 
 /* ---------- MARKET: crest, the six setups, sectors ---------- */
-#stack .phcrest{position:relative;margin:0 0 16px;touch-action:pan-y;cursor:crosshair}
+#stack .phcrest{position:relative;margin:0 0 16px;touch-action:pan-y pinch-zoom;cursor:crosshair}
 #stack .pulse .pcount .k{font-size:10px;letter-spacing:.12em}
 #stack .pulse .ptag{cursor:pointer}
 #stack .pulse .ptag .k{font-size:10px;letter-spacing:.1em}
@@ -836,7 +836,7 @@ body.stacked #stack{max-width:none;margin:0;padding:0;-webkit-touch-callout:none
 #stack.brush .schips .chip:not(.hot){opacity:.35}
 
 /* ---------- FLOW composite ---------- */
-#stack .phflow{position:relative;margin:0;touch-action:manipulation}
+#stack .phflow{position:relative;margin:0;touch-action:pan-y pinch-zoom}
 #stack .phfw{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none}
 #stack .phzs,#stack .phov{position:absolute;pointer-events:none}
 #stack .phov{z-index:3}

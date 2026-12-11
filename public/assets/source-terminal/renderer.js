@@ -3081,7 +3081,7 @@ function phBuildFlow(B, phase) {
     return w;
   });
   B.flow = {
-    el: box, head: hd, fx, AX, padT, yO, Gp, W, H, X, Y, lane: k => Y(Gp.laneY(k)),
+    el: box, head: hd, fx, AX, padT, yO, Gp, W, H, X, Y, hitPaths: m.lanes.map(stock=>({stock,points:threadPts(stock,0,Gp)})), lane: k => Y(Gp.laneY(k)),
     cv: { walls: cvW, axis: cvA, plume: cvP, ladder: cvL, spine: sp.cv, over: ov.cv }, octx: ov.ctx,
     node: { beacon, now: nNow, gate: nGate }, cnt: { all: cAll, gate: cGate }, motes, nowline: now, nowglow: glow
   };
@@ -3447,6 +3447,7 @@ function phRouterBind(root) {
   const clearHold = () => { if (st && st.hold) { clearTimeout(st.hold); st.hold = 0; } };
   root.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
+    if(!e.isPrimary){clearHold();if(st?.scrub)phScrubEnd(st,false);st=null;PH.finger=false;return;}
     PH.finger = true;
     // a touch that stops a momentum scroll is not a tap (nor a hold)
     st = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, target: e.target, lock: null, moved: 0, wasScrolling: performance.now() - PH.lastScroll < 120 };
@@ -3462,12 +3463,13 @@ function phRouterBind(root) {
     const dx = e.clientX - st.x, dy = e.clientY - st.y; st.moved = Math.max(st.moved, Math.hypot(dx, dy));
     if (st.moved > 10) clearHold();
     if (!st.lock && st.moved >= 8) st.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
-    if(st.lock==='h'&&st.flow){const F=st.flow,r=F.el.getBoundingClientRect(),yd=F.yO+(e.clientY-r.top-F.padT)/F.fx,lane=clamp(Math.floor((yd-F.Gp.T0)/F.Gp.P),0,M.lanes.length-1),stock=M.lanes[lane];if(stock){st.scrub=stock.s;phSelect({kind:'stock',sym:stock.s});PH.loupe.textContent=stock.s+' · '+pctStr(stock.c)+' · release to open';PH.loupe.classList.add('on');css(PH.loupe,{left:clamp(e.clientX-PH.loupe.offsetWidth/2,6,innerWidth-PH.loupe.offsetWidth-6),top:Math.max(phNavBottom()+4,e.clientY-60)});}}
+    if(st.lock==='h'&&(st.flow||st.crest)){if(!root.hasPointerCapture(e.pointerId))root.setPointerCapture(e.pointerId);}
+    if(st.lock==='h'&&st.flow){const stock=phFlowHit(st.flow,e);if(stock){st.scrub=stock.s;if(PH.sel?.sym!==stock.s)phSelect({kind:'stock',sym:stock.s});const lp=PH.loupe;lp.textContent=stock.s+' · '+pctStr(stock.c)+' · release to open';lp.classList.add('on');css(lp,{left:clamp(e.clientX-lp.offsetWidth/2,6,innerWidth-lp.offsetWidth-6),top:Math.max(phNavBottom()+4,e.clientY-60)});}}
     if (st.lock === 'h' && st.crest) { if (!st.scrub && PH.hurry && PH.introBusy()) PH.hurry(); phScrub(st, e); }
   }, { passive: true });
   const end = e => {
     if (!st || e.pointerId !== st.id) return;
-    const s0 = st; st = null; PH.finger = false; clearHold();
+    const s0 = st; clearHold();st = null; PH.finger = false;if(root.hasPointerCapture(e.pointerId))root.releasePointerCapture(e.pointerId);
     if (e.type === 'pointercancel') { if (s0.scrub) phScrubEnd(s0, false); return; }
     if (s0.scrub) { phScrubEnd(s0, true); return; }
     if (s0.held) return;
@@ -3504,8 +3506,7 @@ function phTap(e, target) {
     const r = F.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     const xd = 66 + (x - F.AX) / F.fx, yd = F.yO + (y - F.padT) / F.fx, Gp = F.Gp;
     if (xd >= 56 && xd <= 704 && yd >= Gp.T0 - 2 && yd < Gp.T1 + 2) {
-      const lane = clamp(Math.floor((yd - Gp.T0) / Gp.P), 0, M.lanes.length - 1);
-      phOpenLane(M.lanes[lane], target); return;
+      phOpenLane(phFlowHit(F,e), target); return;
     }
   }
   // empty space: clears the selection and closes the sheet
@@ -3553,6 +3554,8 @@ function phLaneRect(s, from) {
     return { top: y - 10, bottom: y + 10, height: 20 };
   };
 }
+// Use the same thread projection as the painted phone flow, not its final rank row.
+function phFlowHit(F,event){const r=F.el.getBoundingClientRect(),x=66+(event.clientX-r.left-F.AX)/F.fx,y=F.yO+(event.clientY-r.top-F.padT)/F.fx;let best=null,distance=Infinity;for(const path of F.hitPaths){const p=path.points;if(x>=590&&x<=704){const d=Math.abs(p.at(-1)[1]-y);if(d<distance){distance=d;best=path.stock;}continue;}if(x<p[0][0]||x>p.at(-1)[0])continue;let lo=0,hi=p.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(p[mid][0]<x)lo=mid;else hi=mid;}const a=p[lo],b=p[hi],at=a[1]+(b[1]-a[1])*clamp((x-a[0])/(b[0]-a[0]||1),0,1),d=Math.abs(at-y);if(d<distance){distance=d;best=path.stock;}}return best;}
 function phOpenLane(s, from) { if (!s) return; phOpenStock(s.s, M.lanes.map(x => x.s), { el: null, lane: true, rect: phLaneRect(s, from) }); }
 
 /* crest scrub: a horizontal drag moves a loupe over the dots; release opens the stock */

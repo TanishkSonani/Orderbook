@@ -14,3 +14,6 @@
 .login-help summary{cursor:pointer;min-height:40px;line-height:1.5}.login-help summary:hover{color:var(--ink)}
 .google-button[aria-disabled=true]:active,.login-submit:disabled:active{transform:none}
 @media(max-width:800px){.login-help summary{min-height:44px}.landing-copy h1{margin-top:0}.feature-chips{column-gap:14px}.sign-in-card .google-state{font-size:11px}}
+
+/* Mobile arrival prioritises access; the product story remains below it. */
+@media(max-width:800px){.landing-hero{grid-template-areas:'form' 'copy' 'scene';gap:32px}.login-panel{padding-top:4px}.landing-copy{padding-top:24px;border-top:1px solid var(--line)}.landing-copy h1{font-size:36px}.sign-in-card{border-radius:12px}.how-it-works{padding-top:28px}}
