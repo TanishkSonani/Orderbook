@@ -45,9 +45,9 @@ Scope-limited engineering assessment; scores are review guidance rather than cer
 
 No blocking issue was observed in the exercised paths. The two high-priority findings were mobile journal usability and dark-theme primary-label contrast. Medium-priority findings covered form/action consistency and the empty feedback list; remaining changes were visual polish.
 
-## Mobile sign-in comparison
+## Mobile arrival comparison
 
-Same brand, content and sign-in flow. The sample phone remains farther down the page. The local review environment intentionally has no Google OAuth secret, so the disabled Google state is visible in both captures.
+Same brand, content and authentication flow. The public arrival now shows the product overview; **Sign in** reveals the existing form. The original capture shows the previous always-visible login.
 
 | Before | Refined |
 | --- | --- |
@@ -55,7 +55,7 @@ Same brand, content and sign-in flow. The sample phone remains farther down the 
 
 ## Workspace composition and touch refinement
 
-The subsequent authorized layout pass preserves the product palette and chart view. Overview pages put scan, saved-view and alert controls under **Workspace tools**; Terminal retains its original control placement. Home uses divided utility sections, journal statistics share one grouped surface, Settings has section navigation and one aligned content column, and Feedback separates submission from report history. Phone sign-in appears before the longer feature story and existing illustration.
+The subsequent authorized layout pass preserves the product palette and chart view. Overview pages put scan, saved-view and alert controls under **Workspace tools**; Terminal retains its original control placement. Home uses divided utility sections, journal statistics share one grouped surface, Settings has section navigation and one aligned content column, and Feedback separates submission from report history. The public page opens with the product story and illustration. Header and footer **Sign in** actions reveal the existing form; **Back to overview** hides it and returns keyboard focus. OAuth failures reopen the form because the visitor already initiated authentication.
 
 Classic's touch-action declaration previously allowed the browser to claim horizontal drags. It now reserves horizontal motion for inspection and permits vertical scrolling and pinch zoom. Classic chooses the closest painted thread at the finger's horizontal position, rather than the thread's final rank row; ladder taps still resolve their row. Modern uses the same projected, rounded observations as its price paths, preserving missing-candle gaps and observation endpoints. Pointer capture belongs to the chart surface, so a bubbled capture-loss event from a child cannot terminate the gesture. Touch pointer-out cannot dismiss a preview after release. Cancellation and a second finger clear inspection without opening a chart.
 

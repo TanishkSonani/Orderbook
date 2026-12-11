@@ -1,5 +1,11 @@
 const form=document.getElementById('sign-in'),error=document.getElementById('login-error'),google=document.getElementById('google-login');
 error.textContent=new URLSearchParams(location.search).get('error')||'';
+const panel=document.getElementById('login-panel'),openers=[...document.querySelectorAll('[data-open-sign-in]')];let opener=null;
+function showSignIn(){panel.hidden=false;document.body.classList.add('sign-in-open');for(const link of openers)link.setAttribute('aria-expanded','true');panel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});form.elements.username.focus({preventScroll:true});}
+for(const link of openers)link.addEventListener('click',event=>{event.preventDefault();opener=link;showSignIn();});
+document.getElementById('close-sign-in').onclick=()=>{panel.hidden=true;document.body.classList.remove('sign-in-open');for(const link of openers)link.setAttribute('aria-expanded','false');form.elements.password.value='';form.elements.password.type='password';const reveal=document.getElementById('reveal-password');reveal.textContent='Show';reveal.setAttribute('aria-label','Show password');(opener||openers[0]).focus({preventScroll:true});document.querySelector('.landing-header').scrollIntoView({block:'start'});};
+// OAuth failures return from a sign-in the visitor already initiated.
+if(error.textContent||location.hash==='#sign-in')showSignIn();
 fetch('/auth/status').then(r=>r.json()).then(status=>{google.setAttribute('aria-disabled',String(!status.googleAvailable));document.getElementById('google-state').textContent=status.googleAvailable?'':'Google sign-in is awaiting administrator configuration.';}).catch(()=>{document.getElementById('google-state').textContent='Could not check Google sign-in. Try refreshing.';});
 google.addEventListener('click',event=>{if(google.getAttribute('aria-disabled')==='true')event.preventDefault();});
 document.getElementById('reveal-password').onclick=event=>{const show=form.elements.password.type==='password';form.elements.password.type=show?'text':'password';event.currentTarget.textContent=show?'Hide':'Show';event.currentTarget.setAttribute('aria-label',show?'Hide password':'Show password');};
