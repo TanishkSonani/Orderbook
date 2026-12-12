@@ -1,3 +1,4 @@
+import {inspectionAttributes} from './chart-inspection.js';
 import {rankPositions,rankPositionNote} from './rank-position.js';
 import {istDate,istGreeting} from './exchange-calendar.js';
 import {patchMarkup} from './render-utils.js';
@@ -24,7 +25,7 @@ function svgCurve(rows){
  if(!rows.length)return '<div class="workspace-empty">Log a closed trade to build your equity curve.</div>';
  const all=[0,...rows.flatMap(d=>[d.equity,d.drawdown])],lo=Math.min(...all),hi=Math.max(...all),span=hi-lo||1,x=i=>35+(i+1)/(rows.length+1)*730,y=v=>170-(v-lo)/span*145;
  const points=key=>`M35 ${y(0)} `+rows.map((d,i)=>`L${x(i)} ${y(d[key])}`).join(' ');
- return `<svg class="equity-chart" viewBox="0 0 800 200" role="img" aria-label="Cumulative net P&L and drawdown"><line x1="35" y1="${y(0)}" x2="780" y2="${y(0)}" class="chart-grid"/><path d="${points('drawdown')}" class="drawdown-line"/><path d="${points('equity')}" class="equity-line"/>${rows.map((d,i)=>`<circle class="equity-point" cx="${x(i)}" cy="${y(d.equity)}" r="4"><title>${esc(d.date)} · ${cash(d.equity)} cumulative · ${cash(d.pnl)} net</title></circle>`).join('')}<text x="8" y="20">${esc(cash(hi))}</text><text x="8" y="186">${esc(cash(lo))}</text><text x="35" y="198">${esc(rows[0].date)}</text><text x="660" y="198">${esc(rows.at(-1).date)}</text></svg><div class="chart-key"><span class="positive">━ Cumulative net P&L</span><span class="negative">━ Drawdown</span></div>`;
+ return `<svg class="equity-chart" viewBox="0 0 800 200" ${inspectionAttributes(rows.map((d,i)=>[x(i),y(d.equity),d.date+' · equity '+cash(d.equity)+' · drawdown '+cash(d.drawdown)+' · net '+cash(d.pnl)]),'Cumulative net P&L and drawdown')}><line x1="35" y1="${y(0)}" x2="780" y2="${y(0)}" class="chart-grid"/><path d="${points('drawdown')}" class="drawdown-line"/><path d="${points('equity')}" class="equity-line"/>${rows.map((d,i)=>`<circle class="equity-point" cx="${x(i)}" cy="${y(d.equity)}" r="4"><title>${esc(d.date)} · ${cash(d.equity)} cumulative · ${cash(d.pnl)} net</title></circle>`).join('')}<text x="8" y="20">${esc(cash(hi))}</text><text x="8" y="186">${esc(cash(lo))}</text><text x="35" y="198">${esc(rows[0].date)}</text><text x="660" y="198">${esc(rows.at(-1).date)}</text></svg><div class="chart-key"><span class="positive">━ Cumulative net P&L</span><span class="negative">━ Drawdown</span></div>`;
 }
 export function createWorkspace({getState,actions:A}){
  let active='home',journalRange='all',journalSide='all',journalQuery='',journalFrom='',journalTo='',month=today().slice(0,7),sectorsExpanded=false,sectorMetric='change',journalPage=1,journalSort='date';
@@ -47,7 +48,7 @@ export function createWorkspace({getState,actions:A}){
   preview.dataset.symbol=stock.symbol;const rect=row.getBoundingClientRect(),width=Math.min(460,innerWidth-24),height=Math.min(510,innerHeight-24);preview.style.width=width+'px';if(!refresh)preview.style.left=Math.min(innerWidth-width-12,Math.max(12,rect.left+rect.width/2-width/2))+'px';if(!refresh)preview.style.top=Math.max(12,Math.min(rect.bottom+8,innerHeight-height-12))+'px';preview.hidden=false;preview.style.top=Math.max(12,Math.min(parseFloat(preview.style.top),innerHeight-preview.offsetHeight-12))+'px';if(!previewChart)previewChart=createStockChart(preview.querySelector('.preview-chart'));previewChart.update(stock,{timeframe:5,showVWAP:true,showZones:true,showVolume:false});
  }
  homeRoot.addEventListener('change',e=>{if(e.target.matches('[data-sector-metric]')){sectorMetric=e.target.value;renderHome();}});
- homeRoot.addEventListener('pointerover',e=>{const row=e.target.closest('a.pick[data-sym]');if(row){clearTimeout(previewTimer);previewTimer=setTimeout(()=>showPreview(row),90);}});
+ homeRoot.addEventListener('pointerover',e=>{const row=e.target.closest('a.pick[data-sym]');if(row&&!e.target.closest('.pk-ch')){clearTimeout(previewTimer);previewTimer=setTimeout(()=>showPreview(row),90);}});
  homeRoot.addEventListener('pointerout',e=>{const to=e.relatedTarget;if(to&&(preview?.contains(to)||to.closest?.('#home-view a.pick')))return;previewTimer=setTimeout(hidePreview,180);});
  document.addEventListener('pointerdown',e=>{if(preview&&!preview.hidden&&!preview.contains(e.target)&&!e.target.closest('#home-view a.pick'))hidePreview();});
  window.addEventListener('keydown',e=>{if(e.key==='Escape')hidePreview();});

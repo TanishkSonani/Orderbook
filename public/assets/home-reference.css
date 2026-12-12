@@ -24,7 +24,7 @@
 .dp .bull { --c: var(--bull); }
 .dp .bear { --c: var(--bear); }
 /* one SVG stretched to the card (strokes stay 1px), text in HTML on top */
-.dp-plot { position: relative; height: 72px; touch-action: pan-y; }
+.dp-plot { position: relative; height: 72px; touch-action: pan-y pinch-zoom; }
 /* the terminal's corner brackets around the plot */
 .dp-plot::after { content: ''; position: absolute; inset: -10px -8px -4px; pointer-events: none; --b: var(--ink-4);
   background: linear-gradient(var(--b), var(--b)) 0 0 / 8px 1px, linear-gradient(var(--b), var(--b)) 0 0 / 1px 8px,
@@ -586,3 +586,7 @@
 /* the lesson card: its thumbnail as members see it, a lock where the play button would be */
 .side-card.learn.locked .play { color: var(--ink-2); }
 .side-card.learn.locked .play .ic { width: 14px; height: 14px; margin: 0; }
+
+/* Totals own a row: neither direction can collide with curve-level labels. */
+.mh-top>.mh-status{grid-area:auto;height:auto}.mh-top>.mh-status .mkt{max-width:100%}.dp{grid-area:auto;padding-top:50px}.dp-n{bottom:calc(100% + 10px);min-height:36px;align-items:center}.dp-n .dp-nt{gap:4px}.dp-n .dp-nt em{font-family:var(--font-num,monospace);font-size:11px;line-height:1.2;font-style:normal}.dp-read{max-width:calc(100% - 8px);white-space:normal;line-height:1.5}.dp-lv b{line-height:1.2}
+@container(max-width:639px){.dp{padding-top:48px}.dp-plot{height:72px}}

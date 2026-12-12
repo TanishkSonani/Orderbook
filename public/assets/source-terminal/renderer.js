@@ -1329,6 +1329,7 @@ function tileRows(s,w,h,headPx=0,key='c3'){
 function drawTileCanvas(T, ms) {
   const { ctx } = T; const s = T.s, w = T.w, h = T.h, side = s.side; const D = T.rd;
   if (!ctx || !D) return;
+  if(T.inspectionRows!==D&&window.OrderbookChartInspection){T.inspectionRows=D;window.OrderbookChartInspection.register(ctx.canvas.parentElement,D.R.map((row,i)=>[w/2,row.y,s.s+' · ₹'+(D.hi-(i+.5)*(D.hi-D.lo)/D.rows).toFixed(2)+' · estimated profile '+Math.round(row.Ln*100)+'% of peak']),'y');ctx.canvas.parentElement.setAttribute('aria-label',s.s+' estimated volume profile; slide to inspect');ctx.canvas.parentElement.style.pointerEvents='auto';}
   ctx.clearRect(0, 0, w, h);
   const ev = !!s.event, look = TILE_LOOK[T.key] || TILE_LOOK.c3, pick = !!T.pick;
   const rgb = SC[side], hot = side > 0 ? COL.bullHot : COL.bearHot;
@@ -1800,7 +1801,7 @@ function buildChart(parent, s, cw, ch, opt) {
   opt.legendW = Math.min(g.nowX - 8 - g.x0, (8 + `OI +00.0% · Δ ${lakh(s.delta)}`.length * 0.6 * 9.5 * T));
   if(C.hist){g.labs=obPlaceLabels(s,g,opt);if(opt.mids)obPlaceMids(s,g,opt);const tagY=y(L.obHi),tagH=Math.max(12,y(L.obLo)-tagY),tagX=g.xl(C.kB+2);g.labs=window.OrderbookUI.layoutLabels(g.labs.map(l=>({...l,priority:l.k==='E'?0:l.k==='SL'?1:l.k==='M'?4:2})),{width:cw,height:g.yB,padding:3,gap:3,obstacles:[{x:g.nowX-8,y:y(s.l)-8,w:16,h:16},{x:tagX,y:tagY,w:24,h:Math.min(18,tagH)}]});}   // popups: the levels in between too
   const { cv, ctx } = localCanvas(box, cw, ch, opt.k, ''); drawChartCanvas(ctx, s, g, opt);
-  cv.className = 'cc';cv._themeDraw=()=>drawChartCanvas(ctx,s,g,opt);
+  cv.className = 'cc';cv._themeDraw=()=>drawChartCanvas(ctx,s,g,opt);if(window.OrderbookChartInspection){window.OrderbookChartInspection.register(box,Array.from({length:g.n},(_,i)=>{const k=g.k0+i;return [g.xc(k),g.y(C.c[k]),s.s+' · '+(C.real?'Five-minute':'Sample')+' candle '+(i+1)+' · O '+inr(C.o[k])+' H '+inr(C.h[k])+' L '+inr(C.l[k])+' C '+inr(C.c[k])];}));box.setAttribute('aria-label',s.s+' candle chart; slide or use arrow keys to inspect');box.style.pointerEvents='auto';}
   // active OB: sits on the base candle, extends right through NOW to the chart edge
   const xa = Math.round(g.xl(C.kB) + (g.pitch - Math.min(g.pitch - 0.5, Math.max(3, g.pitch * 0.78))) / 2) - 2;
   const obT = y(L.obHi), obH = Math.max(3, y(L.obLo) - obT);
@@ -2642,6 +2643,7 @@ function bindInteractions() {
   const st = $('#stage'); if (st._bound) return; st._bound = true;
   st.addEventListener('mousemove', e => {
     if (S.stacked) return;
+    if(e.target.closest('[data-inspect-chart]'))return;
     FX.ptr = [e.clientX,e.clientY];if(e.target.closest('#inspector')){clearTimeout(inspectorHideTimer);return;}if(FX.show)return;   // the build show plays untouched: the hover waits for its end
     const tEl = e.target.closest('[data-k]');
     if (tEl && (tEl.classList.contains('tile') || tEl.classList.contains('ticket') || tEl.classList.contains('bridge'))) { setBrush({ kind: 'stock', sym: tEl.dataset.k, rev: FX.hover && FX.hover.sym === tEl.dataset.k ? FX.hover.rev : performance.now() }, e); return; }
@@ -2649,11 +2651,11 @@ function bindInteractions() {
     const pz = e.target.closest('#crest .pulse'); if (pz) { setBrush(obPulseHit(pz, e), e); return; }
     const chip = e.target.closest('#chips .chip'); if (chip) { setBrush({ kind: 'sector', sec: chip.dataset.sec }, e); return; }
     const [x, y] = toStage(e);
-    if (x >= 66 && x <= 696 && y >= G.T0 && y < G.T1) { const lane = clamp(Math.floor((y - G.T0) / G.P), 0, M.lanes.length - 1); const s = M.lanes[lane]; setBrush({ kind: 'stock', sym: s.s }, e); return; }
+    if (x >= 66 && x <= 696 && y >= G.T0 && y < G.T1) {const paths=G.hitPaths??=M.lanes.map(stock=>({stock,points:threadPts(stock,0,G)})),stock=threadHit(paths,x,y);if(stock)setBrush({kind:'stock',sym:stock.s},e);return;}
     setBrush(null);
   });
   st.addEventListener('mouseleave', () => { FX.ptr = null; setBrush(null); });
-  st.addEventListener('click',e=>{if(e.target.closest('#inspector'))return;
+  st.addEventListener('click',e=>{if(e.target.closest('#inspector'))return;const compact=e.target.closest('[data-inspect-chart]'),card=compact?.closest('[data-k]');if(card&&M.bySym[card.dataset.k]){setBrush({kind:'stock',sym:card.dataset.k},e);FX.pinned=Object.assign({},FX.hover);return;}
     if (FX.pinned) { FX.pinned = null; applyBrush(FX.hover, e); return; }
     if (FX.hover) FX.pinned = Object.assign({}, FX.hover);
   });
@@ -3555,7 +3557,8 @@ function phLaneRect(s, from) {
   };
 }
 // Use the same thread projection as the painted phone flow, not its final rank row.
-function phFlowHit(F,event){const r=F.el.getBoundingClientRect(),x=66+(event.clientX-r.left-F.AX)/F.fx,y=F.yO+(event.clientY-r.top-F.padT)/F.fx;let best=null,distance=Infinity;for(const path of F.hitPaths){const p=path.points;if(x>=590&&x<=704){const d=Math.abs(p.at(-1)[1]-y);if(d<distance){distance=d;best=path.stock;}continue;}if(x<p[0][0]||x>p.at(-1)[0])continue;let lo=0,hi=p.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(p[mid][0]<x)lo=mid;else hi=mid;}const a=p[lo],b=p[hi],at=a[1]+(b[1]-a[1])*clamp((x-a[0])/(b[0]-a[0]||1),0,1),d=Math.abs(at-y);if(d<distance){distance=d;best=path.stock;}}return best;}
+function phFlowHit(F,event){const r=F.el.getBoundingClientRect(),x=66+(event.clientX-r.left-F.AX)/F.fx,y=F.yO+(event.clientY-r.top-F.padT)/F.fx;return threadHit(F.hitPaths,x,y);}
+function threadHit(paths,x,y){let best=null,distance=Infinity;for(const path of paths){const p=path.points;if(x>=590&&x<=704){const d=Math.abs(p.at(-1)[1]-y);if(d<distance){distance=d;best=path.stock;}continue;}if(x<p[0][0]||x>p.at(-1)[0])continue;let lo=0,hi=p.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(p[mid][0]<x)lo=mid;else hi=mid;}const a=p[lo],b=p[hi],at=a[1]+(b[1]-a[1])*clamp((x-a[0])/(b[0]-a[0]||1),0,1),d=Math.abs(at-y);if(d<distance){distance=d;best=path.stock;}}return best;}
 function phOpenLane(s, from) { if (!s) return; phOpenStock(s.s, M.lanes.map(x => x.s), { el: null, lane: true, rect: phLaneRect(s, from) }); }
 
 /* crest scrub: a horizontal drag moves a loupe over the dots; release opens the stock */

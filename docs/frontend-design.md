@@ -78,3 +78,23 @@ Real browser touch input additionally verifies dragging and release-to-preview i
 | Desktop settings | Mobile Classic line inspection |
 | --- | --- |
 | ![Settings with section navigation](screenshots/refinement-settings-dark.png) | ![Slide to inspect a stock in Classic](screenshots/refinement-classic-touch.png) |
+
+## Expanded chart and login pass (4.4)
+
+The public [reference site](https://order-block.com/) informed the market-to-stock-to-zone progression. Its commercial claims, videos, premium/subscription sections and testimonials were not copied. Orderblock keeps its existing palette, fonts, private-workspace model and overview-first sign-in. Three keyboard-accessible sample controls explain breadth, ranking and structural zones; the phone illustration can be scrubbed and is explicitly illustrative, not a live feed. The form keeps Google and user-ID access, with clearer unavailable/error states and password visibility reset on exit.
+
+Home breadth previously anchored total labels to the curve height, allowing a total/share to collide with whole-percent level counts. The total labels now have a dedicated row. The plot and level positions still represent the same data; the title says **Market breadth**, because these are stock returns, not exchange order-book depth.
+
+The shared inspection layer consumes projected samples from each renderer. It does not infer values from an SVG image. It supports x-based candle/equity inspection, two-dimensional breadth dots and y-based estimated profiles; tooltips use text content, viewport clamping and existing theme tokens. Frames are coalesced, cancelled on gesture termination and released with their pointer ownership. Native link dragging is prevented only during chart inspection. Horizontal touch intent retains native vertical scrolling and pinch zoom; keyboard arrows inspect compact charts. Tap/click still opens stock details after a short interaction; a completed scrub suppresses that navigation.
+
+Covered renderers include Home depth-shaped breadth, Home mini candles and prices, the market-overview dot canvas, watchlist/board/detail sparklines, journal equity/drawdown, Modern flow/pulse/mini candles, Classic flow/mini candles/estimated profiles, awaiting-zone price charts, and the public illustration. Detailed and popup candle charts keep the chart library's pan/zoom and gain immediate touch candle readouts. Classical desktop hit testing now follows projected threads at the pointer's x position; it no longer resolves a historical line using its final rank row. Estimated profiles remain labelled as estimates.
+
+Theme investigation found a timing mismatch: backgrounds could ease for 180 ms while canvas pixels switched palettes immediately. Chart surfaces now change in the same paint, while chrome retains short transitions. The older screenshot's opaque white connector band was not reproduced on the retained session in the current build; repeated dark/light/dark inspection with normal motion found no opaque white pixels in the dark Classic connector canvas. This check supplements, rather than replaces, the existing preview-pixel and retained-controller regression.
+
+Validation includes real browser touch and desktop mouse input on the expanded surfaces, label collision checks at phone/desktop widths, cancellation, native-drag prevention, keyboard sample/inspection controls, and both themes. The market-overview canvas is intentionally hidden by the established phone layout; its inspection is verified when visible on desktop. Physical-device and assistive-technology testing remain outstanding. Run the optional browser checks with the existing Playwright environment:
+
+- node scripts/verify-chart-inspection-browser.mjs
+- node scripts/verify-login-browser.mjs
+- node scripts/verify-terminal-browser.mjs
+
+![Home breadth totals in a separate readable row](screenshots/refinement-breadth-dark.png)

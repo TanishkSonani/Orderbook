@@ -1,3 +1,5 @@
+import {registerChartSamples} from '../chart-inspection.js';
+window.OrderbookChartInspection={register:registerChartSamples};
 import {patchMarkup} from '../render-utils.js';
 import {rankPositions,rankPositionNote} from '../rank-position.js';
 import {istDate,IST_OFFSET_MS,minuteOfDay} from '../exchange-calendar.js';

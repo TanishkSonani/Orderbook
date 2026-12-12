@@ -1,3 +1,4 @@
+import {inspectionAttributes} from './chart-inspection.js';
 import {formatNumber} from './format.js';
 const OB={esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt:{num:(v,d=0)=>formatNumber(v||0,d),time:v=>String(v)}};
 /* Member home market card, drawn in the Order Block look. Loaded before home.js, which calls
@@ -79,7 +80,7 @@ export const homeMarket=(function () {
   /* the .mh-top inner HTML. ctx: { first: first paint only (entrance), live: status.state === 'open' } */
   function top(s, st, ctx) {
     const bull = s.bullish || 0, bear = s.bearish || 0;
-    const head = `<div class="mh-status">${statusPill(st)}<span class="dp-asof">${bull + bear ? '<b class="dp-ttl">Market depth</b>' : ''}` +
+    const head = `<div class="mh-status">${statusPill(st)}<span class="dp-asof">${bull + bear ? '<b class="dp-ttl">Market breadth</b>' : ''}` +
       `${s.as_of ? `<span class="faint small">as of ${fmt.time(s.as_of)}</span>` : ''}</span></div>`;
     if (!(bull + bear)) return head;
     const has = !!s.depth, dp = s.depth || {}, cb = depthCum(dp.bull, bull), cr = depthCum(dp.bear, bear);
@@ -93,7 +94,7 @@ export const homeMarket=(function () {
       ax += `<span${i % 2 ? ' class="o"' : ''} style="left:${x}%">${d < 0 ? '+' : '−'}${i}%</span>`;
     }
     const share = n => Math.round(n / (bull + bear) * 100) + '%';
-    const lab = (n, key, dir, name) => `<span class="dp-n ${key} ${dir < 0 ? 'l' : 'r'}" style="bottom:calc(${q(100 - yOf(n, max))}% + 5px)">` +
+    const lab = (n, key, dir, name) => `<span class="dp-n ${key} ${dir < 0 ? 'l' : 'r'}">` +
       `<b class="num">${fmt.num(n)}</b><span class="dp-nt"><i>${name}</i><em class="num">${share(n)}</em></span></span>`;
     // bins floor to 0.1%, and the last bin (9.9%) is open-ended
     const far = (c, w) => c.length > 1 ? [`${w} at least ${((c.length - 1) / 10).toFixed(1)}%${c.length >= 100 ? ' or more' : ''}`] : [];
@@ -101,8 +102,8 @@ export const homeMarket=(function () {
     const aria = `Market depth: ${bull} bullish and ${bear} bearish stocks.` + (has ? ` ${cb[10] || 0} bullish up 1% or more, ` +
       `${cr[10] || 0} bearish down 1% or more.${moves.length ? ` Strongest moves: ${moves.join(', ')}.` : ''}` : '');
     const ph = ctx.live ? ` style="--ph:${-(Date.now() % 4000)}ms"` : ''; // keeps the live pulse in phase across refreshes
-    return head + `<div class="dp${ctx.first ? ' enter' : ''}${ctx.live ? ' live' : ''}" role="img" aria-label="${esc(aria)}"${ph}>
-      <div class="dp-plot" data-u="${u}" data-max="${max}"${has ? ` data-l="${cb.join(',')}" data-r="${cr.join(',')}"` : ''}>
+    return head + `<div class="dp${ctx.first ? ' enter' : ''}${ctx.live ? ' live' : ''}" role="group" aria-label="${esc(aria)}"${ph}>
+      <div class="dp-plot" tabindex="0" role="img" aria-label="Stock return breadth; slide or use left and right arrow keys to inspect" data-u="${u}" data-max="${max}"${has ? ` data-l="${cb.join(',')}" data-r="${cr.join(',')}"` : ''}>
         <svg class="dp-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs><linearGradient id="dpg-bull" x1="0" y1="0" x2="0" y2="1"><stop class="g0" offset="0"/><stop class="g1" offset="1"/></linearGradient>
             <linearGradient id="dpg-bear" x1="0" y1="0" x2="0" y2="1"><stop class="g0" offset="0"/><stop class="g1" offset="1"/></linearGradient></defs>
@@ -144,10 +145,14 @@ export const homeMarket=(function () {
         l.classList.toggle('dim', r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom);
       });
     };
-    root.addEventListener('pointermove', move);
-    root.addEventListener('pointerdown', move);
+    root.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||drag?.id===e.pointerId)move(e);});
+    let drag=null;
+    root.addEventListener('pointerdown',e=>{if(!e.isPrimary){drag=null;hide();return;}const p=e.target.closest('.dp-plot');if(p){drag={p,id:e.pointerId,x:e.clientX,y:e.clientY};move(e);}});
+    root.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=Math.abs(e.clientX-drag.x),dy=Math.abs(e.clientY-drag.y);if(dy>12&&dy>dx*1.3){drag=null;hide();return;}if(dx>8&&!drag.p.hasPointerCapture(e.pointerId))drag.p.setPointerCapture(e.pointerId);});
+    root.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){const p=drag.p;drag=null;if(p.hasPointerCapture(e.pointerId))p.releasePointerCapture(e.pointerId);}});
+    root.addEventListener('keydown',e=>{const p=e.target.closest('.dp-plot');if(!p)return;if(e.key==='Escape'){hide();return;}if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const x=p._inspectX??50;p._inspectX=e.key==='Home'?0:e.key==='End'?100:Math.max(0,Math.min(100,x+(e.key==='ArrowRight'?1:-1)*+p.dataset.u));const r=p.getBoundingClientRect();move({target:p,clientX:r.left+r.width*p._inspectX/100});p.setAttribute('aria-description',p.querySelector('.dp-read').textContent);});
     root.addEventListener('pointerleave', hide);
-    root.addEventListener('pointercancel', hide);
+    root.addEventListener('pointercancel',()=>{drag=null;hide();});
     // a logo that fails to load is removed, so the initials underneath show (no inline onerror under the CSP)
     root.addEventListener('error', e => {
       const t = e.target;
@@ -239,7 +244,7 @@ export const homeMarket=(function () {
     const zx = q(Math.max(0, X(Math.min(n - 1, Math.max(0, ch.b || 0))) - sw / 2)), zt = Y(ch.z[1]), zbt = Math.max(zt + 1, Y(ch.z[0]));
     const lx = X(n - 1), ly = Y(Q[4 * (n - 1) + 3]), pc = Y(0);
     const pos = (x, y) => `--x:${q(x / CHW)};--y:${q(y / CHH)}`;
-    return `<svg viewBox="0 0 ${CHW} ${CHH}" preserveAspectRatio="none">
+    return `<svg viewBox="0 0 ${CHW} ${CHH}" preserveAspectRatio="none" ${inspectionAttributes(Array.from({length:n},(_,i)=>[X(i),Y(Q[4*i+3]),'Candle '+(i+1)+' · return vs previous close: O '+(Q[4*i]/100).toFixed(2)+'% H '+(Q[4*i+1]/100).toFixed(2)+'% L '+(Q[4*i+2]/100).toFixed(2)+'% C '+(Q[4*i+3]/100).toFixed(2)+'%']),'Five-minute setup candles')}>
         <path class="gr" d="M0 ${CHH / 4}H${CHW}M0 ${CHH / 2}H${CHW}M0 ${CHH * 3 / 4}H${CHW}"/>
         ${pc > 0 && pc < CHH ? `<path class="pc" d="M0 ${pc}H${CHW}"/>` : ''}
         <g class="zn"><rect class="zb" x="${zx}" y="${zt}" width="${q(CHW - zx)}" height="${q(zbt - zt)}"/>
@@ -253,7 +258,7 @@ export const homeMarket=(function () {
   /* p: a summary pick; side: 'buy' | 'sell'.
      ctx: { scale: pickScale(buy, sell), live, first: first paint only, prev: {} kept across renders, locked: a locked
      preview's sample pick (its label names no stock and no figure) } */
-  function priceOnlyChart(values){if(!values?.length)return '';const lo=Math.min(...values),span=Math.max(...values)-lo||1;return '<svg viewBox="0 0 132 40" preserveAspectRatio="none"><path d="'+values.map((v,i)=>(i?'L':'M')+(2+i/Math.max(1,values.length-1)*128).toFixed(1)+','+(36-(v-lo)/span*32).toFixed(1)).join(' ')+'" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';}
+  function priceOnlyChart(values){if(!values?.length)return '';const lo=Math.min(...values),span=Math.max(...values)-lo||1;return '<svg viewBox="0 0 132 40" preserveAspectRatio="none" '+inspectionAttributes(values.map((v,i)=>[2+i/Math.max(1,values.length-1)*128,36-(v-lo)/span*32,'Observed price ₹'+fmt.num(v,2)]),'Observed prices')+'><path d="'+values.map((v,i)=>(i?'L':'M')+(2+i/Math.max(1,values.length-1)*128).toFixed(1)+','+(36-(v-lo)/span*32).toFixed(1)).join(' ')+'" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';}
   function pickRow(p, side, ctx) {
     const chg = +p.chg || 0, dn = chg < 0, key = side + ':' + p.symbol, bear = side === 'sell';
     const moved = ctx.live && ctx.prev[key] != null && ctx.prev[key] !== chg; // the order block's cap flashes once
@@ -272,7 +277,7 @@ export const homeMarket=(function () {
       <span class="nm"><span class="t1"><b class="tkr">${esc(p.symbol)}</b><span class="pl"><span class="pl-l">${bear ? 'Bearish' : 'Bullish'}</span><span class="pl-s">${bear ? 'Bear' : 'Bull'}</span></span></span>
         <em>${esc([p.name, p.sector].filter(Boolean).join(' · '))} · ${p.confirmed?'OB confirmed':'Awaiting OB'}</em>
         <span class="obm" aria-hidden="true"><svg viewBox="0 0 ${MW} 18" preserveAspectRatio="none">${meter(Math.min(N, along(p, side) / (ctx.scale || 0.5)), p.symbol, id)}</svg></span></span>
-      <span class="pk-ch${p.chart||p.spark?.length ? '' : ' none'}" aria-hidden="true">${p.chart ? chart(p.chart, side) : priceOnlyChart(p.spark)}</span>
+      <span class="pk-ch${p.chart||p.spark?.length ? '' : ' none'}" >${p.chart ? chart(p.chart, side) : priceOnlyChart(p.spark)}</span>
     </a>`;
   }
 
