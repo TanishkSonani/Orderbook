@@ -1326,10 +1326,12 @@ function tileRows(s,w,h,headPx=0,key='c3'){
   const R=Array.from({length:rows},(_,k)=>{const value=(up[k]+down[k])/max;return {bid:up[k]/max*(w-4)*.9,ask:down[k]/max*(w-4)*.9,Ln:value,t:.16+.84*value,hot:value>=.8,inOB:obR0>=0&&k>=obR0&&k<=obR1,y:off+k*pitch,nb:[],na:[]};});
   return {rows,pitch,bar,ltpRow:rowOf(s.l),R,obR0,obR1,bias:.5,rowOf,hi,lo,vwRow:s.vwapEnd<=hi&&s.vwapEnd>=lo?rowOf(s.vwapEnd):-1};
 }
+// Desktop inspection belongs inside the existing full-chart card.
+function presentCompactReadout(stock,sample){if(S.stacked)return false;const card=$('#inspector');if(!card.classList.contains('on')||card._sym!==stock.s)return true;let readout=card.querySelector('.compact-chart-readout');if(!readout){readout=el('output','compact-chart-readout');readout.setAttribute('aria-live','off');const graph=card.querySelector('.ichart');if(graph)graph.before(readout);else card.appendChild(readout);}const prefix=stock.s+' · ';readout.textContent=sample[2].startsWith(prefix)?sample[2].slice(prefix.length):sample[2];return true;}
 function drawTileCanvas(T, ms) {
   const { ctx } = T; const s = T.s, w = T.w, h = T.h, side = s.side; const D = T.rd;
   if (!ctx || !D) return;
-  if(T.inspectionRows!==D&&window.OrderbookChartInspection){T.inspectionRows=D;window.OrderbookChartInspection.register(ctx.canvas.parentElement,D.R.map((row,i)=>[w/2,row.y,s.s+' · ₹'+(D.hi-(i+.5)*(D.hi-D.lo)/D.rows).toFixed(2)+' · estimated profile '+Math.round(row.Ln*100)+'% of peak']),'y');ctx.canvas.parentElement.setAttribute('aria-label',s.s+' estimated volume profile; slide to inspect');ctx.canvas.parentElement.style.pointerEvents='auto';}
+  if(T.inspectionRows!==D&&window.OrderbookChartInspection){T.inspectionRows=D;window.OrderbookChartInspection.register(ctx.canvas.parentElement,D.R.map((row,i)=>[w/2,row.y,s.s+' · ₹'+(D.hi-(i+.5)*(D.hi-D.lo)/D.rows).toFixed(2)+' · estimated profile '+Math.round(row.Ln*100)+'% of peak']),'y',{present:sample=>presentCompactReadout(s,sample)});ctx.canvas.parentElement.setAttribute('aria-label',s.s+' estimated volume profile; slide to inspect');ctx.canvas.parentElement.style.pointerEvents='auto';}
   ctx.clearRect(0, 0, w, h);
   const ev = !!s.event, look = TILE_LOOK[T.key] || TILE_LOOK.c3, pick = !!T.pick;
   const rgb = SC[side], hot = side > 0 ? COL.bullHot : COL.bearHot;
@@ -1801,7 +1803,7 @@ function buildChart(parent, s, cw, ch, opt) {
   opt.legendW = Math.min(g.nowX - 8 - g.x0, (8 + `OI +00.0% · Δ ${lakh(s.delta)}`.length * 0.6 * 9.5 * T));
   if(C.hist){g.labs=obPlaceLabels(s,g,opt);if(opt.mids)obPlaceMids(s,g,opt);const tagY=y(L.obHi),tagH=Math.max(12,y(L.obLo)-tagY),tagX=g.xl(C.kB+2);g.labs=window.OrderbookUI.layoutLabels(g.labs.map(l=>({...l,priority:l.k==='E'?0:l.k==='SL'?1:l.k==='M'?4:2})),{width:cw,height:g.yB,padding:3,gap:3,obstacles:[{x:g.nowX-8,y:y(s.l)-8,w:16,h:16},{x:tagX,y:tagY,w:24,h:Math.min(18,tagH)}]});}   // popups: the levels in between too
   const { cv, ctx } = localCanvas(box, cw, ch, opt.k, ''); drawChartCanvas(ctx, s, g, opt);
-  cv.className = 'cc';cv._themeDraw=()=>drawChartCanvas(ctx,s,g,opt);if(window.OrderbookChartInspection){window.OrderbookChartInspection.register(box,Array.from({length:g.n},(_,i)=>{const k=g.k0+i;return [g.xc(k),g.y(C.c[k]),s.s+' · '+(C.real?'Five-minute':'Sample')+' candle '+(i+1)+' · O '+inr(C.o[k])+' H '+inr(C.h[k])+' L '+inr(C.l[k])+' C '+inr(C.c[k])];}));box.setAttribute('aria-label',s.s+' candle chart; slide or use arrow keys to inspect');box.style.pointerEvents='auto';}
+  cv.className = 'cc';cv._themeDraw=()=>drawChartCanvas(ctx,s,g,opt);if(window.OrderbookChartInspection){window.OrderbookChartInspection.register(box,Array.from({length:g.n},(_,i)=>{const k=g.k0+i;return [g.xc(k),g.y(C.c[k]),s.s+' · '+(C.real?'Five-minute':'Sample')+' candle '+(i+1)+' · O '+inr(C.o[k])+' H '+inr(C.h[k])+' L '+inr(C.l[k])+' C '+inr(C.c[k])];}), 'x',{present:sample=>presentCompactReadout(s,sample)});box.setAttribute('aria-label',s.s+' candle chart; slide or use arrow keys to inspect');box.style.pointerEvents='auto';}
   // active OB: sits on the base candle, extends right through NOW to the chart edge
   const xa = Math.round(g.xl(C.kB) + (g.pitch - Math.min(g.pitch - 0.5, Math.max(3, g.pitch * 0.78))) / 2) - 2;
   const obT = y(L.obHi), obH = Math.max(3, y(L.obLo) - obT);
@@ -2643,7 +2645,6 @@ function bindInteractions() {
   const st = $('#stage'); if (st._bound) return; st._bound = true;
   st.addEventListener('mousemove', e => {
     if (S.stacked) return;
-    if(e.target.closest('[data-inspect-chart]'))return;
     FX.ptr = [e.clientX,e.clientY];if(e.target.closest('#inspector')){clearTimeout(inspectorHideTimer);return;}if(FX.show)return;   // the build show plays untouched: the hover waits for its end
     const tEl = e.target.closest('[data-k]');
     if (tEl && (tEl.classList.contains('tile') || tEl.classList.contains('ticket') || tEl.classList.contains('bridge'))) { setBrush({ kind: 'stock', sym: tEl.dataset.k, rev: FX.hover && FX.hover.sym === tEl.dataset.k ? FX.hover.rev : performance.now() }, e); return; }

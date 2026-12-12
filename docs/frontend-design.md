@@ -98,3 +98,7 @@ Validation includes real browser touch and desktop mouse input on the expanded s
 - node scripts/verify-terminal-browser.mjs
 
 ![Home breadth totals in a separate readable row](screenshots/refinement-breadth-dark.png)
+
+### Classic full-chart hover (4.4.1)
+
+Compact Classic cards keep their original full candle-chart hover preview. Profile and compact-candle inspection values render within that card rather than replacing it with a floating text-only readout. Native popup candle readouts also stay in their chart card. The chart controller removes its listeners and readout with its own lifecycle; individual stock-detail controls are unchanged.
