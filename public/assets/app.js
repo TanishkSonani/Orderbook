@@ -1,3 +1,4 @@
+import {mountTerminalFocus} from './terminal-focus.js';
 import {rankPositions,setRankInspection} from './rank-position.js';
 import {createBoardPresentation} from './board-presentation.js';
 import {readScoped,saveScoped} from './account-storage.js';
@@ -323,12 +324,12 @@ window.addEventListener('beforeunload',()=>{if(replay)clearInterval(replay);halt
 function resizeTerminal(){if(view==='terminal')$('source-terminal').style.height='100%';}
 $('sidebar-toggle').onclick=()=>{document.body.classList.toggle('sidebar-collapsed');save('sidebarCollapsed',document.body.classList.contains('sidebar-collapsed'));$('sidebar-toggle').setAttribute('aria-expanded',String(!document.body.classList.contains('sidebar-collapsed')));requestAnimationFrame(resizeTerminal);};
 document.body.classList.toggle('sidebar-collapsed',read('sidebarCollapsed',true));
-$('terminal-focus').onclick=()=>{document.body.classList.toggle('terminal-focused');$('terminal-focus').textContent=document.body.classList.contains('terminal-focused')?'× Exit focus':'⛶ Focus view';requestAnimationFrame(resizeTerminal);};
+
 $('detail-theme').onclick=()=>$('theme-button').click();
 $('detail-expand').onclick=()=>{$('stock-dialog').classList.toggle('detail-expanded');save('detailExpanded',$('stock-dialog').classList.contains('detail-expanded'));requestAnimationFrame(drawDetailChart);};
 new ResizeObserver(()=>requestAnimationFrame(resizeTerminal)).observe($('session-date').closest('.session-bar'));
 new ResizeObserver(()=>requestAnimationFrame(resizeTerminal)).observe($('data-status'));
-window.addEventListener('resize',resizeTerminal);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('terminal-focused')){$('terminal-focus').click();}});
+window.addEventListener('resize',resizeTerminal);
 workspace=createWorkspace({getState:()=>({snapshot,market:market.length||source!=='yahoo'?market:marketOverview,journal,watches,source,error:source==='yahoo'||source==='recording'?yahooError:null,status:source==='yahoo'?yahooStatus:null}),actions:{render,openStock,toggleWatch,newTrade,editTrade:trade=>newTrade(trade),navigate,setTheme,toast,save,read,download,replaceJournal:next=>{journal=next;save('journal',journal);render();}}});
 mountMobileNavigation();initSectors();navigate(location.hash.slice(1)||'home');setTheme(read('theme','dark')==='light'?'light':'dark');connectYahoo();
 
@@ -343,6 +344,7 @@ async function reloadBoard(selection=recordingSelection){
 }
 window.OrderbookApp={getState:()=>({snapshot,liveSnapshot:boardPresentation.latest,source,view,status:source==='sample'||source==='import'?{...yahooStatus,marketHours:false,session:{state:source}}:yahooStatus,analysis:boardPresentation.metadata.analysis??boardAnalysis,recording:recordingSelection,selected,timeframe,watches:[...watches],presentation:boardPresentation.state}),getOptions:()=>scannerOptions,async setOptions(next){const previous=scannerOptions;if(next.layout&&next.layout!==previous.layout)$('source-terminal').setAttribute('aria-busy','true');if((next.layout||previous.layout)==='classic'&&(next.window||previous.window)!=='day'){next={...next,window:'day'};toast('Classic layout uses the Day window; Modern supports all scan windows.');}if(next.window&&next.window!==previous.window)rankTracker.reset();scannerOptions=normalizeScannerOptions({...scannerOptions,...next});document.documentElement.dataset.terminalLayout=scannerOptions.layout;save('scannerOptions',scannerOptions);$('source-terminal')?.contentWindow?.postMessage({type:'orderbook-options',options:scannerOptions},location.origin);if(previous.window!==scannerOptions.window){if(source==='yahoo'||source==='recording')await reloadBoard();else if(await recalculate())render();}else render();},reloadBoard,live:connectYahoo,openStock,toast,navigate,toggleWatch,redrawDetail:drawDetailChart,getFilters:()=>({query,sector,direction,sort}),async applyFilters(next){query=String(next.query||'').toLowerCase();sector=next.sector||'all';direction=next.direction||'all';sort=next.sort||'score';$('stock-search').value=query;$('sector-filter').value=sector;for(const button of $('direction-filter').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.direction===direction));$('sort-filter').value=sort;render();},inspectStocks(symbols,enabled=true){setRankInspection(symbols,enabled);$('source-terminal')?.contentWindow?.postMessage({type:'orderbook-rank-hold-setting',enabled},location.origin);},freezeBoard(value){snapshot=boardPresentation.freeze(value);terminalRevision++;render();window.dispatchEvent(new CustomEvent('orderbook-presentation'));},applyBoard(){snapshot=boardPresentation.apply();terminalRevision++;render();window.dispatchEvent(new CustomEvent('orderbook-presentation'));}};
 
+mountTerminalFocus(window.OrderbookApp);
 import('./experience.js').then(module=>module.mountExperience(window.OrderbookApp)).catch(error=>console.error('Workspace enhancements unavailable',error));
 import('./market-tools.js').then(module=>{window.OrderbookMarketTools=module.mountMarketTools(window.OrderbookApp);}).catch(error=>console.error('Market controls unavailable',error));
 

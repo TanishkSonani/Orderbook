@@ -164,3 +164,11 @@ These captures use the latest cached 1 December 2026 Yahoo session. The login ph
 ![Modern chart with compact landscape headers and Tools menu](terminal-landscape-light.png)
 
 [Verify Kotak access](../kotak-verification.md).
+
+## Public arrival and sign-in — 4.5.0
+
+These public-page captures use the isolated local build. The overview phone and figures are illustrative; embedded product previews show retained historical sessions. Sign-in is deliberately opened for the mobile capture; no real-user credentials are entered.
+
+![Public overview in light mode, with the fully themed 3D phone](landing-rebuilt-light.png)
+
+![Deliberately opened sign-in on a 390-pixel phone](landing-rebuilt-mobile.png)

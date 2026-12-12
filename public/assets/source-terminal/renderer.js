@@ -2735,14 +2735,14 @@ function phSideVars(e, side, ev) {
 function phShort(W) { return window.innerHeight <= 500 && W >= 600; }
 function phGeo(W) {
   const short = phShort(W), wide = W >= 700 || short, AX = 48, fx = (W - AX) / 636;   // design x 66..702 → css AX..W (the axis column is AX wide)
-  const plumeH = short ? Math.max(150, Math.min(0.6 * W, window.innerHeight - (PH.navH || 40) - 106)) : wide ? 0.6 * W : 1.05 * W;   // the plume area, css px
+  const focused=document.documentElement.classList.contains('terminal-focus-active');const plumeH = focused?Math.max(100,window.innerHeight-54-50-12*fx-14):short ? Math.max(150, Math.min(0.6 * W, window.innerHeight - (PH.navH || 40) - 106)) : wide ? 0.6 * W : 1.05 * W;   // the plume area, css px
   return {
-    W, wide, short, AX, fx, HdP: Math.round(plumeH / fx) + 152, crestH: wide ? 120 : 100, secCols: wide ? 5 : W < 360 ? 2 : 3,
+    W, wide, short, focused, AX, fx, HdP: Math.round(plumeH / fx) + 152, crestH: wide ? 120 : 100, secCols: wide ? 5 : W < 360 ? 2 : 3,
     tier: { c4: { n: wide ? 8 : 4, base: 64 }, c3: { n: wide ? 5 : 3, base: 84 }, c2: { n: wide ? 4 : 2, base: 100 } },
     gap: 6, lensH: wide ? 84 : 72, stripH: 72
   };
 }
-function phContentW() { return Math.max(240, (PH.page ? PH.page.clientWidth : window.innerWidth) - 38); }
+function phContentW() { return Math.max(240, (PH.page ? PH.page.clientWidth : window.innerWidth) - (document.documentElement.classList.contains('terminal-focus-active')?16:38)); }
 
 /* ---------------- persistent shell: nav, page, sheet, scrim, loupe; one set of listeners ---------------- */
 function phInit() {
@@ -2793,7 +2793,7 @@ async function phBuild(gen,atomic=false) {
   const body = B.body = el('div', 'phbody' + (geo.wide ? ' wide' : '') + (geo.wide && W < 700 ? ' r3' : ''), holder);   // each body carries its own variant
   const steps = [phBuildMarket, b => phBuildFlow(b, 0), b => phBuildFlow(b, 1), b => phBuildFlow(b, 2), b => phBuildBranch(b, 1), b => phBuildBays(b, 1), b => phBuildBranch(b, -1), async b => { await phBuildBays(b, -1); phBuildEvent(b); }, phBuildFoot];
   B.ms = [];
-  const lazy=!PH.restRequested&&typeof IntersectionObserver!=='undefined';
+  const lazy=!document.documentElement.classList.contains('terminal-focus-active')&&!PH.restRequested&&typeof IntersectionObserver!=='undefined';
   for (const step of steps) {
     if (gen !== PH.gen || m !== M || !S.stacked) { phZero(holder); holder.remove(); return; }   // !S.stacked: the frame went to the desktop stage
     const t0 = performance.now(); await step(B); B.ms.push(Math.round(performance.now() - t0));   // PH.buildMs: one task per section
@@ -2832,7 +2832,7 @@ function phSwap(B, holder) {
   if (old&&old!==B.body) { old.replaceWith(B.body); phZero(old); } else if(!old) PH.page.insertBefore(B.body, holder);
   holder.remove();
   PH.obs.forEach(o => o.disconnect()); PH.obs = [];
-  PH.body = B.body; PH.cw = B.cw; PH.theme = B.theme; PH.wide = B.wide; PH.short = B.geo.short;
+  PH.body = B.body; PH.cw = B.cw; PH.theme = B.theme; PH.wide = B.wide; PH.short = B.geo.short;PH.focused=B.geo.focused;PH.focusHeight=innerHeight;
   PH.secs = B.secs; PH.flow = B.flow; PH.lens = B.lens; PH.tiers = B.tiers; PH.tiles = B.tiles; PH.tileBy = B.tileBy;
   PH.bays = B.bays; PH.eventBay = B.eventBay; PH.rail = B.rail; PH.buildMs = B.ms;
   G = PH.flow ? PH.flow.Gp : G;                          // threadPts / shimmer helpers read G: the phone's own layout
@@ -2857,7 +2857,7 @@ function phKeep() {
   if (!PH.body || !PH.page) return false;
   const th = document.documentElement.getAttribute('data-theme') || 'dark';
   const W = phContentW();
-  return W === PH.cw && th === PH.theme && phShort(W) === !!PH.short;   // a rotation into / out of a short frame rebuilds
+  return W === PH.cw && th === PH.theme && phShort(W) === !!PH.short&&document.documentElement.classList.contains('terminal-focus-active')===!!PH.focused&&(!PH.focused||PH.focusHeight===innerHeight);   // a rotation into / out of a short frame rebuilds
 }
 function phOnResize() {
   if (!S.stacked || !PH.body) return;
@@ -4998,9 +4998,9 @@ let M = null, G = null;
 const TX_REAL = 11.6, TX_MAX = 1.39;
 const FOOT_TXT = '';
 function computeScale(){
-  const W=window.innerWidth,H=Math.max(1,window.innerHeight-OB_FIND_BAND);
+  const band=document.documentElement.classList.contains('terminal-focus-active')?54:OB_FIND_BAND,W=window.innerWidth,H=Math.max(1,window.innerHeight-band);
   S.stacked=W<1050;S.crest2=false;S.dpr=Math.min(2,window.devicePixelRatio||1);S.reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!S.stacked){S.s=W/1920;S.Hd=H/S.s;S.tx=clamp(TX_REAL/(12*S.s),1,TX_MAX);S.k=S.s*S.dpr;S.tier3=true;S.crest2=S.tx>=1.15;S.left=0;S.top=OB_FIND_BAND;}
+  if(!S.stacked){S.s=W/1920;S.Hd=H/S.s;S.tx=clamp(TX_REAL/(12*S.s),1,TX_MAX);S.k=S.s*S.dpr;S.tier3=true;S.crest2=S.tx>=1.15;S.left=0;S.top=band;}
 }
 let stageBuildGeneration=0,stageBuilding=false;
 const yieldPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
@@ -5132,4 +5132,5 @@ OBF_FEED.onUpdate=function(d){if(window.OrderbookNative?.active)return;if(FX.sho
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!window.OrderbookNative?.active&&G&&!S.stacked&&!FX.running){FX.running=true;FX.last=0;requestAnimationFrame(fxLoop);}});
 OBF_FEED.ready.then(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot(); });
 
+window.addEventListener('orderbook-focus-change',()=>{if(!OBF_FEED.data||window.OrderbookNative?.active)return;PH.restRequested=true;const previousAtomic=ATOMIC_THEME;ATOMIC_THEME=true;try{rerender(true);}finally{ATOMIC_THEME=previousAtomic;}if(document.documentElement.classList.contains('terminal-focus-active'))window.scrollTo({top:0,behavior:'instant'});});
 })();

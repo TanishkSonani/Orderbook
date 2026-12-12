@@ -4,7 +4,7 @@
 
 [![Checks](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml/badge.svg)](https://github.com/TanishkSonani/Orderbook/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
-![Version](https://img.shields.io/badge/version-4.4.1-5B6EF5)
+![Version](https://img.shields.io/badge/version-4.5.0-5B6EF5)
 ![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-1-009C6D)
 
 Orderblock is a local-first market analysis terminal for traders who want one view of **all current NSE F&O-eligible stocks**, rather than a handpicked watchlist. It combines market breadth, sector participation, ranked setups, interactive price charts and a trading journal.
@@ -16,6 +16,16 @@ Orderblock is a local-first market analysis terminal for traders who want one vi
 ## Market time and data fetching
 
 Market logic and displayed trading dates use **IST**, independently of hosting or browser region. One shared backend scan runs during exchange hours, with a closing catch-up and bounded recovery. Complete closing data sleeps until the next session. See [the fetching policy](docs/market-time-and-fetching.md).
+
+## New in 4.5.0
+
+The public overview now introduces the full-universe workflow, with a fully light/dark illustrated phone, clearly labelled sample figures and a private-journal example. Sign-in stays hidden until requested. Classic and Modern previews use complete phone, landscape or desktop captures in the selected theme and open at full size.
+
+Terminal Focus removes outer workspace chrome and offers one Classic/Modern switch; Escape or browser Back returns to the workspace. Modern keeps its graph, rankings, setups, breadth/sectors and mobile tabs. Compact portrait and landscape controls keep secondary actions under **Tools**, and individual stock-detail controls remain available. Classic retains the full hover chart restored in 4.4.1. Data, ranking and authentication semantics are unchanged.
+
+![Rebuilt public overview with the fully light-themed 3D phone](docs/screenshots/landing-rebuilt-light.png)
+
+See [product boundaries](PRODUCT.md), [design guidance](DESIGN.md) and the [scoped frontend review](docs/frontend-design.md#public-arrival-and-terminal-focus-450).
 
 ## New in 4.4
 
@@ -215,7 +225,7 @@ npm test
 npm run check
 ```
 
-The current release includes **125 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting, stable data revisions and incremental chart updates.
+The source suite includes **177 tests** covering candle validation, session isolation, membership changes, coverage, order-block detection/display, ranking, journal calculations, sorting, stable data revisions and incremental chart updates.
 
 ```text
 public/              Browser application, styles, fonts and vendored charts

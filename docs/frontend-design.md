@@ -102,3 +102,17 @@ Validation includes real browser touch and desktop mouse input on the expanded s
 ### Classic full-chart hover (4.4.1)
 
 Compact Classic cards keep their original full candle-chart hover preview. Profile and compact-candle inspection values render within that card rather than replacing it with a floating text-only readout. Native popup candle readouts also stay in their chart card. The chart controller removes its listeners and readout with its own lifecycle; individual stock-detail controls are unchanged.
+
+## Public arrival and Terminal Focus (4.5.0)
+
+This later pass rebuilds the public arrival while inheriting the established palette, typography and terminal identity. The sequence explains the whole eligible universe, directional context, structural inspection and a private trading record. The illustrated phone is fully themed in light and dark; its figures, sample rankings and journal are explicitly illustrative. Google and administrator-issued user-ID access stay behind an explicit **Sign in** action. The initiated OAuth-error recovery remains available.
+
+The product preview uses genuine captured Classic/Modern sessions, with separate phone, short-landscape and desktop sources in both themes. Full image proportions preserve the chart context; activating a preview opens the displayed source at full size. The [public page](../public/login.html), [auth styles](../public/assets/auth.css) and [login controller](../public/assets/login.js) own these behaviors. [PRODUCT.md](../PRODUCT.md) records product truth and [DESIGN.md](../DESIGN.md) records the inherited system.
+
+Terminal Focus removes outer app chrome and keeps one Classic/Modern switch, with Escape and browser Back returning to the workspace. Modern retains **all** of its content: graph, rankings, setups, breadth/sector context and mobile tabs. Individual stock details keep their existing controls. Compact terminal headers measure approximately 102 CSS pixels in portrait and 92 in short landscape in the reviewed layouts; secondary session, workspace, search and activity actions move into **Tools**. The [Focus controller](../public/assets/terminal-focus.js), [Focus styles](../public/assets/focus-layout.css) and [workspace layout](../public/assets/workspace-layout.js) own this behavior. These changes do not alter backend data, ranking or authentication semantics. The Classic full-chart hover restoration in 4.4.1 remains in place.
+
+### Review disposition and verification limits
+
+The visual review disposition is **SHIP for landing, authentication and product previews**. This scope does not certify the rest of the application. A skip-link screenshot artifact was resolved: the link stays hidden in the default state and becomes visible on keyboard focus.
+
+Browser evidence checks small-phone, phone, short-landscape and desktop layouts in light/dark themes for overflow, phone palettes, sign-in intent and complete viewport-specific preview sources. Login checks exercise form reveal, keyboard interaction and authentication states; Focus checks exercise Escape/browser Back and retention of the full Modern content. The source suite contains 177 tests. Final release checks are reported separately; this record does not claim deployment. Physical-device and screen-reader validation remain unverified, and no full WCAG conformance or live-market performance claim follows from this review.

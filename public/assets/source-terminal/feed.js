@@ -65,3 +65,8 @@ if(parent===window)await feed.load();
 
 function warmPreviewOnIntent(event){if(!event.target.closest('#tickets,#tiles'))return;document.removeEventListener('pointerover',warmPreviewOnIntent);preloadStockCharts().catch(()=>{});}
 document.addEventListener('pointerover',warmPreviewOnIntent,{passive:true});
+
+window.OrderbookTerminalFocus=function(active){const changed=document.documentElement.classList.contains('terminal-focus-active')!==!!active;document.documentElement.classList.toggle('terminal-focus-active',!!active);if(changed){window.dispatchEvent(new Event('orderbook-focus-change'));window.dispatchEvent(new Event('resize'));}};
+window.addEventListener('message',event=>{if(event.origin===location.origin&&event.source===parent&&event.data?.type==='orderbook-terminal-focus')window.OrderbookTerminalFocus(event.data.active);});
+window.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.documentElement.classList.contains('terminal-focus-active')&&parent!==window)parent.postMessage({type:'orderbook-exit-focus'},location.origin);});
+try{if(parent!==window)window.OrderbookTerminalFocus(parent.document.body.classList.contains('terminal-focused'));}catch{}
